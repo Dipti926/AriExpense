@@ -6,10 +6,20 @@ import com.ariexpense.app.data.model.SyncAccountDto
 import com.ariexpense.app.data.model.SyncBudgetDto
 import com.ariexpense.app.data.model.SyncCategoryDto
 import com.ariexpense.app.data.model.SyncTransactionDto
+import com.ariexpense.app.data.model.SyncWealthItemDto
+import com.ariexpense.app.data.model.SyncWealthSnapshotDto
 import com.ariexpense.app.data.model.TransactionType
+import com.ariexpense.app.data.model.WealthBucketType
 import com.ariexpense.app.data.model.isNonExpenseCategory
 import com.ariexpense.app.data.model.normalizeCategoryName
 import com.ariexpense.app.util.DateUtils
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -23,10 +33,12 @@ import kotlin.math.abs
 
 data class ImportSummary(
     val sourceFormat: String,
-    val transactionsImported: Int,
-    val accountsImported: Int,
-    val categoriesImported: Int,
-    val budgetsImported: Int
+    val transactionsImported: Int = 0,
+    val accountsImported: Int = 0,
+    val categoriesImported: Int = 0,
+    val budgetsImported: Int = 0,
+    val wealthItemsImported: Int = 0,
+    val wealthSnapshotsImported: Int = 0
 ) {
     fun toUserMessage(): String = buildString {
         append("Imported from $sourceFormat: ")
@@ -35,6 +47,8 @@ data class ImportSummary(
         if (accountsImported > 0) parts.add("$accountsImported accounts")
         if (categoriesImported > 0) parts.add("$categoriesImported categories")
         if (budgetsImported > 0) parts.add("$budgetsImported budgets")
+        if (wealthItemsImported > 0) parts.add("$wealthItemsImported wealth items")
+        if (wealthSnapshotsImported > 0) parts.add("$wealthSnapshotsImported snapshots")
         append(if (parts.isEmpty()) "no records found" else parts.joinToString(", "))
     }
 }
@@ -781,5 +795,151 @@ object ExternalDataParsers {
 
     private fun stableHash(value: String): String {
         return abs(value.hashCode()).toString(16)
+    }
+
+    /**
+     * Detects a WorthFlow net-worth JSON backup (contains `snapshots` object and
+     * `categories` array whose items use `"type": "asset" | "liability"`).
+     */
+    fun isWorthFlowJson(jsonText: String): Boolean {
+        val root = runCatching { Json.parseToJsonElement(jsonText).jsonObject }.getOrNull() ?: return false
+        val snapshots = root["snapshots"] as? JsonObject ?: return false
+        val categories = root["categories"] as? JsonArray ?: return false
+        if (categories.isEmpty()) return snapshots.isNotEmpty()
+        val firstCat = categories.firstOrNull() as? JsonObject ?: return false
+        val typeVal = (firstCat["type"] as? JsonPrimitive)?.contentOrNull?.lowercase(Locale.ENGLISH)
+        return typeVal == "asset" || typeVal == "liability"
+    }
+
+    /**
+     * Parses a WorthFlow net-worth JSON backup into an AriExpense [CloudSyncSnapshot]
+     * containing `wealthItems` and `wealthSnapshots`.
+     */
+    fun parseWorthFlowJsonToSnapshot(
+        jsonText: String,
+        now: Long = System.currentTimeMillis()
+    ): Pair<CloudSyncSnapshot, ImportSummary> {
+        val root = Json.parseToJsonElement(jsonText).jsonObject
+        val categoriesArray = root["categories"] as? JsonArray ?: JsonArray(emptyList())
+        val snapshotsObj = root["snapshots"] as? JsonObject ?: JsonObject(emptyMap())
+
+        val wealthItems = mutableListOf<SyncWealthItemDto>()
+        val itemIdByRawId = linkedMapOf<String, String>()
+
+        categoriesArray.forEachIndexed { idx, el ->
+            val obj = el as? JsonObject ?: return@forEachIndexed
+            val rawId = (obj["id"] as? JsonPrimitive)?.contentOrNull?.trim()
+                ?.takeIf { it.isNotEmpty() } ?: "item_$idx"
+            val name = (obj["name"] as? JsonPrimitive)?.contentOrNull?.trim()
+                ?.takeIf { it.isNotEmpty() } ?: rawId
+            val typeStr = (obj["type"] as? JsonPrimitive)?.contentOrNull?.lowercase(Locale.ENGLISH) ?: "asset"
+            val bucketType = if (typeStr == "liability") WealthBucketType.LIABILITY else WealthBucketType.ASSET
+            val bucketLabel = (obj["bucket"] as? JsonPrimitive)?.contentOrNull?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: if (bucketType == WealthBucketType.LIABILITY) "Liability" else "Asset"
+
+            val mappedId = "wf_${rawId.lowercase(Locale.ENGLISH).replace(Regex("[^a-z0-9_]+"), "_")}"
+            itemIdByRawId[rawId] = mappedId
+
+            val (iconKey, colorHex) = worthFlowIconAndColor(rawId, name, bucketType, idx)
+            wealthItems.add(
+                SyncWealthItemDto(
+                    id = mappedId,
+                    name = name,
+                    subtitle = bucketLabel,
+                    bucketType = bucketType.name,
+                    iconKey = iconKey,
+                    colorHex = colorHex,
+                    sortOrder = idx + 1,
+                    updatedAt = now,
+                    isDeleted = false
+                )
+            )
+        }
+
+        val wealthSnapshots = mutableListOf<SyncWealthSnapshotDto>()
+        snapshotsObj.entries.forEach { (monthKey, monthEl) ->
+            val monthObj = monthEl as? JsonObject ?: return@forEach
+            val valuesObj = monthObj["values"] as? JsonObject ?: return@forEach
+            valuesObj.entries.forEach { (rawCatId, valEl) ->
+                val value = (valEl as? JsonPrimitive)?.doubleOrNull ?: return@forEach
+                val mappedItemId = itemIdByRawId[rawCatId] ?: run {
+                    val fallbackId = "wf_${rawCatId.lowercase(Locale.ENGLISH).replace(Regex("[^a-z0-9_]+"), "_")}"
+                    itemIdByRawId[rawCatId] = fallbackId
+                    val isLiab = rawCatId.lowercase(Locale.ENGLISH).let {
+                        it.contains("loan") || it.contains("card") || it.contains("liab") || it.contains("edu") || it.contains("emi")
+                    }
+                    val bucketType = if (isLiab) WealthBucketType.LIABILITY else WealthBucketType.ASSET
+                    val (iconKey, colorHex) = worthFlowIconAndColor(rawCatId, rawCatId, bucketType, wealthItems.size)
+                    wealthItems.add(
+                        SyncWealthItemDto(
+                            id = fallbackId,
+                            name = rawCatId.replaceFirstChar { it.uppercaseChar() },
+                            subtitle = if (isLiab) "Liability" else "Asset",
+                            bucketType = bucketType.name,
+                            iconKey = iconKey,
+                            colorHex = colorHex,
+                            sortOrder = wealthItems.size + 1,
+                            updatedAt = now,
+                            isDeleted = false
+                        )
+                    )
+                    fallbackId
+                }
+                wealthSnapshots.add(
+                    SyncWealthSnapshotDto(
+                        id = "ws_${monthKey}_$mappedItemId",
+                        monthKey = monthKey,
+                        wealthItemId = mappedItemId,
+                        value = value,
+                        updatedAt = now,
+                        isDeleted = false
+                    )
+                )
+            }
+        }
+
+        val snapshot = CloudSyncSnapshot(
+            schemaVersion = 1,
+            appName = "AriExpense",
+            exportedAt = now,
+            wealthItems = wealthItems,
+            wealthSnapshots = wealthSnapshots
+        )
+        return snapshot to ImportSummary(
+            sourceFormat = "WorthFlow JSON",
+            wealthItemsImported = wealthItems.size,
+            wealthSnapshotsImported = wealthSnapshots.size
+        )
+    }
+
+    private fun worthFlowIconAndColor(
+        rawId: String,
+        name: String,
+        bucketType: WealthBucketType,
+        idx: Int
+    ): Pair<String, Long> {
+        if (bucketType == WealthBucketType.LIABILITY) {
+            val n = "${rawId.lowercase(Locale.ENGLISH)} ${name.lowercase(Locale.ENGLISH)}"
+            val icon = when {
+                n.contains("card") -> "credit_card"
+                n.contains("home") -> "home"
+                n.contains("vehicle") || n.contains("car") -> "directions_car"
+                else -> "receipt_long"
+            }
+            return icon to 0xFFF26E84
+        }
+        val n = "${rawId.lowercase(Locale.ENGLISH)} ${name.lowercase(Locale.ENGLISH)}"
+        return when {
+            n.contains("saving") || n.contains("cash") -> "savings" to 0xFF8EC18B
+            n.contains("fd") || n.contains("rd") -> "account_balance" to 0xFFF6D096
+            n.contains("stock") -> "trending_up" to 0xFF9AC5F4
+            n.contains("mfeq") || n.contains("mutual") -> "pie_chart" to 0xFFA7D8A4
+            n.contains("debt") || n.contains("bond") -> "account_balance" to 0xFF7CD4C8
+            n.contains("epf") || n.contains("ppf") || n.contains("nps") -> "shield" to 0xFFC5A3FF
+            n.contains("gold") || n.contains("silver") -> "workspace_premium" to 0xFFFFE2B3
+            n.contains("property") || n.contains("real estate") -> "home" to 0xFFFFB48A
+            else -> "savings" to colorForIndex(idx)
+        }
     }
 }

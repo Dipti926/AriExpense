@@ -61,7 +61,7 @@ jobs:
       - name: Prepare universal APK artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.2}-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.3}-universal.apk
           ls -lh dist/
 
       - name: Upload APK artifact
@@ -78,31 +78,28 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.2.2 — Permanent Release Signing Key
+          ## AriExpense v1.2.3 — WorthFlow JSON Net Worth Backup Import Fix
 
-          ### Key Change
-          - **Permanent Common Signing Key:** Replaced ephemeral per-build CI debug keys with a permanent RSA-2048 release keystore stored securely in GitHub Actions Secrets (valid until **May 2054**).
-          - **Verified in CI:** Every release build now verifies and logs the APK's signing certificate fingerprint and refuses to publish if the permanent keystore secret is missing.
+          ### Bug Fixes
+          - **Fixed WorthFlow JSON Backup Import Error:** Previously, importing a WorthFlow net-worth JSON backup (e.g., `worthflow-backup-2026-12.json`) failed with `Fields [iconKey, colorHex, isIncome, ...] are required for type SyncCategoryDto`. Added automatic schema detection (`ExternalDataParsers.isWorthFlowJson`) and a dedicated converter (`parseWorthFlowJsonToSnapshot`) in `BackupImporter` that imports:
+            - All WorthFlow **asset & liability categories** into **Wealth Items** (with matched Indian finance icons, bucket labels, and accent colors).
+            - All monthly **net worth snapshots** (`snapshots.<YYYY-MM>.values`) into **Wealth Snapshots** so the **Wealth & Balance** tab, MoM delta badges, Assets vs. Liabilities bar, and 6-month growth chart populate immediately.
+          - **Improved Import Summary Messages:** Extended `ImportSummary` to report imported `wealth items` and `snapshots` counts alongside transactions, accounts, categories, and budgets.
+          - **UI Copy Update:** Mentioned `WorthFlow (.json)` under **More → Local Backup & Import**.
 
-          ### Certificate Fingerprints (Public)
-          - **Owner:** `CN=AriExpense, O=AriExpense, C=IN`
-          - **SHA-1:** `8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`
-          - **SHA-256:** `1D:6B:C8:3D:29:78:72:A1:CF:02:12:7F:97:1D:3C:D8:12:4C:51:0B:4C:18:91:83:B7:FE:13:D7:0D:7E:6C:A8`
+          ### Seamless In-Place Update
+          - Signed with the **same permanent release key** as `v1.2.2` (`SHA-1: 8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`).
+          - **Installs directly over `v1.2.2`** with zero data loss — no need to uninstall!
 
-          ### Upgrading to v1.2.2 (One-Time Transition)
-          1. In your current app (`v1.2.1` or earlier), go to **More → Local Backup & Import → Export JSON** to save a backup.
-          2. Uninstall the old build once (required only this one time because earlier CI builds used ephemeral keys).
-          3. Install `AriExpense-v1.2.2-universal.apk` and import your `.json` backup.
-          4. **From `v1.2.2` onward, every future update will install directly over your existing app without uninstalling or losing data.**
-
-          ### Compatibility
-          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 5`, `versionName 1.2.2`).
+          ### Testing & Compatibility
+          - Added `parseWorthFlowJsonToSnapshot_importsAssetsLiabilitiesAndMonthlySnapshots` unit test in `ExternalDataParsersTest`.
+          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 6`, `versionName 1.2.3`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} — Permanent Signing Key" \
+              --title "AriExpense ${TAG} — WorthFlow JSON Import Support" \
               --notes-file release_notes.md \
               --latest
           fi

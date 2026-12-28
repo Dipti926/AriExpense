@@ -317,7 +317,7 @@ fun MoreScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Export AriExpense backups (.json / .csv) or import & restore from AriExpense (.json), Cashew (.csv / .sql), and SQLite backups.",
+                        text = "Export AriExpense backups (.json / .csv) or import & restore from AriExpense (.json), WorthFlow (.json), Cashew (.csv / .sql), and SQLite backups.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -70,4 +70,50 @@ class ExternalDataParsersTest {
         assertEquals(1, summary.accountsImported)
         assertEquals(48500.0, snapshot.accounts.first().currentBalance, 0.01)
     }
+
+    @Test
+    fun parseWorthFlowJsonToSnapshot_importsAssetsLiabilitiesAndMonthlySnapshots() {
+        val worthFlowJson = """
+            {
+              "categories": [
+                { "id": "savings", "name": "Savings & cash", "type": "asset", "bucket": "Liquid" },
+                { "id": "fd", "name": "FD \/ RD", "type": "asset", "bucket": "Liquid" },
+                { "id": "mfeq", "name": "Equity mutual funds", "type": "asset", "bucket": "Market" },
+                { "id": "epf", "name": "EPF", "type": "asset", "bucket": "Retirement" },
+                { "id": "card", "name": "Credit card due", "type": "liability" },
+                { "id": "otherliab", "name": "Other liabilities", "type": "liability" }
+              ],
+              "settings": { "currency": "INR", "accent": "gold" },
+              "snapshots": {
+                "2026-11": {
+                  "values": { "card": 10000, "epf": 238155, "fd": 166000, "mfeq": 47682, "otherliab": 22000, "savings": 65337 },
+                  "notes": {},
+                  "note": ""
+                },
+                "2026-12": {
+                  "values": { "epf": 230000, "fd": 160000, "mfeq": 48710, "otherliab": 20000, "savings": 86000 },
+                  "notes": {},
+                  "note": ""
+                }
+              }
+            }
+        """.trimIndent()
+
+        assertTrue(ExternalDataParsers.isWorthFlowJson(worthFlowJson))
+        val (snapshot, summary) = ExternalDataParsers.parseWorthFlowJsonToSnapshot(worthFlowJson, now = 5000L)
+
+        assertEquals("WorthFlow JSON", summary.sourceFormat)
+        assertEquals(6, summary.wealthItemsImported)
+        assertEquals(11, summary.wealthSnapshotsImported)
+        assertEquals(4, snapshot.wealthItems.count { it.bucketType == "ASSET" })
+        assertEquals(2, snapshot.wealthItems.count { it.bucketType == "LIABILITY" })
+
+        val decSnaps = snapshot.wealthSnapshots.filter { it.monthKey == "2026-12" }
+        val itemBucket = snapshot.wealthItems.associateBy({ it.id }, { it.bucketType })
+        val decAssets = decSnaps.filter { itemBucket[it.wealthItemId] == "ASSET" }.sumOf { it.value }
+        val decLiabs = decSnaps.filter { itemBucket[it.wealthItemId] == "LIABILITY" }.sumOf { it.value }
+        assertEquals(524710.0, decAssets, 0.01)
+        assertEquals(20000.0, decLiabs, 0.01)
+        assertEquals(504710.0, decAssets - decLiabs, 0.01)
+    }
 }

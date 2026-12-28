@@ -39,16 +39,22 @@ class BackupImporter(
             val trimmed = text.trimStart()
 
             when {
-                // 2. AriExpense JSON snapshot
+                // 2. JSON snapshot (WorthFlow net-worth backup OR AriExpense backup)
                 fileName.endsWith(".json") || trimmed.startsWith("{") -> {
-                    val count = cloudSyncManager.importSnapshotJson(text).getOrThrow()
-                    ImportSummary(
-                        sourceFormat = "AriExpense JSON",
-                        transactionsImported = count,
-                        accountsImported = 0,
-                        categoriesImported = 0,
-                        budgetsImported = 0
-                    )
+                    if (ExternalDataParsers.isWorthFlowJson(text)) {
+                        val (snapshot, summary) = ExternalDataParsers.parseWorthFlowJsonToSnapshot(text)
+                        cloudSyncManager.mergeSnapshot(snapshot)
+                        summary
+                    } else {
+                        val count = cloudSyncManager.importSnapshotJson(text).getOrThrow()
+                        ImportSummary(
+                            sourceFormat = "AriExpense JSON",
+                            transactionsImported = count,
+                            accountsImported = 0,
+                            categoriesImported = 0,
+                            budgetsImported = 0
+                        )
+                    }
                 }
 
                 // 3. Plain-text SQL dump
