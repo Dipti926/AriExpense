@@ -1,0 +1,22 @@
+# Gradle & Android build artifacts
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Keystores & secrets
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# Generated APK artifacts (released via GitHub Releases, not committed)
+*.apk
+*.aab

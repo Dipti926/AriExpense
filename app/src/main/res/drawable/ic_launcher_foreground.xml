@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized Rupee + Growth Arc emblem in Sage Green & Warm Amber -->
+    <path
+        android:fillColor="#8EC18B"
+        android:pathData="M37,33h34v6H57.5c2.2,2 3.8,4.6 4.4,7.6H71v5.6h-9c-1.2,7.3 -7.4,12.8 -16,13.4l15.8,15.6H53L36.5,64.8v-4.9h6.2c5.9,0 10.6,-2.9 11.7,-7.7H37v-5.6h17.2c-1.2,-4.4 -5.3,-7.2 -11.4,-7.2H37V33z" />
+    <path
+        android:fillColor="#F6D096"
+        android:pathData="M67,29 A5,5 0 1,1 66.9,29 Z" />
+</vector>

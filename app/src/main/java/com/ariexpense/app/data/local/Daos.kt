@@ -1,0 +1,139 @@
+package com.ariexpense.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AccountDao {
+    @Query("SELECT * FROM accounts WHERE isDeleted = 0 ORDER BY isDefault DESC, name ASC")
+    fun observeActive(): Flow<List<AccountEntity>>
+
+    @Query("SELECT * FROM accounts")
+    suspend fun getAllIncludingDeleted(): List<AccountEntity>
+
+    @Query("SELECT * FROM accounts WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): AccountEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(account: AccountEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(accounts: List<AccountEntity>)
+
+    @Query("UPDATE accounts SET currentBalance = :newBalance, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateBalance(id: String, newBalance: Double, updatedAt: Long)
+
+    @Query("UPDATE accounts SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+}
+
+@Dao
+interface CategoryDao {
+    @Query("SELECT * FROM categories WHERE isDeleted = 0 ORDER BY sortOrder ASC, name ASC")
+    fun observeActive(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories")
+    suspend fun getAllIncludingDeleted(): List<CategoryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(categories: List<CategoryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(category: CategoryEntity)
+}
+
+@Dao
+interface TransactionDao {
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 ORDER BY timestamp DESC")
+    fun observeActive(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions WHERE isDeleted = 0 AND timestamp BETWEEN :startMs AND :endMs ORDER BY timestamp DESC")
+    fun observeInRange(startMs: Long, endMs: Long): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions")
+    suspend fun getAllIncludingDeleted(): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): TransactionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(transaction: TransactionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(transactions: List<TransactionEntity>)
+
+    @Query("UPDATE transactions SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+}
+
+@Dao
+interface BudgetDao {
+    @Query("SELECT * FROM budgets WHERE isDeleted = 0 ORDER BY monthKey DESC")
+    fun observeActive(): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budgets WHERE isDeleted = 0 AND monthKey = :monthKey")
+    fun observeForMonth(monthKey: String): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budgets")
+    suspend fun getAllIncludingDeleted(): List<BudgetEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(budget: BudgetEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(budgets: List<BudgetEntity>)
+}
+
+@Dao
+interface WealthDao {
+    @Query("SELECT * FROM wealth_items WHERE isDeleted = 0 ORDER BY sortOrder ASC, name ASC")
+    fun observeActiveItems(): Flow<List<WealthItemEntity>>
+
+    @Query("SELECT * FROM wealth_items")
+    suspend fun getAllItemsIncludingDeleted(): List<WealthItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertItem(item: WealthItemEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertItems(items: List<WealthItemEntity>)
+
+    @Query("SELECT * FROM wealth_snapshots WHERE isDeleted = 0 ORDER BY monthKey ASC")
+    fun observeActiveSnapshots(): Flow<List<WealthSnapshotEntity>>
+
+    @Query("SELECT * FROM wealth_snapshots WHERE isDeleted = 0 AND monthKey = :monthKey")
+    suspend fun getSnapshotsForMonth(monthKey: String): List<WealthSnapshotEntity>
+
+    @Query("SELECT * FROM wealth_snapshots")
+    suspend fun getAllSnapshotsIncludingDeleted(): List<WealthSnapshotEntity>
+
+    @Query("SELECT * FROM wealth_snapshots WHERE monthKey = :monthKey AND wealthItemId = :itemId LIMIT 1")
+    suspend fun getSnapshot(monthKey: String, itemId: String): WealthSnapshotEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSnapshot(snapshot: WealthSnapshotEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSnapshots(snapshots: List<WealthSnapshotEntity>)
+}
+
+@Dao
+interface PreferenceDao {
+    @Query("SELECT * FROM user_preferences")
+    fun observeAll(): Flow<List<UserPreferenceEntity>>
+
+    @Query("SELECT * FROM user_preferences")
+    suspend fun getAll(): List<UserPreferenceEntity>
+
+    @Query("SELECT value FROM user_preferences WHERE `key` = :key LIMIT 1")
+    suspend fun getValue(key: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(pref: UserPreferenceEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(prefs: List<UserPreferenceEntity>)
+}
