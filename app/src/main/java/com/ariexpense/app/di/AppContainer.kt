@@ -6,6 +6,7 @@ import com.ariexpense.app.data.local.SeedData
 import com.ariexpense.app.data.repository.ExpenseRepository
 import com.ariexpense.app.data.repository.PreferencesRepository
 import com.ariexpense.app.data.repository.WealthRepository
+import com.ariexpense.app.data.sync.BackupImporter
 import com.ariexpense.app.data.sync.CloudSyncManager
 import com.ariexpense.app.data.sync.CloudSyncWorker
 import com.ariexpense.app.data.sync.GoogleAuthManager
