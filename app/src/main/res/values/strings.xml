@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AriExpense</string>
-    <string name="default_user_name">Aritra Nandy</string>
     <string name="cloud_sync_folder">AriExpense Backups</string>
     <string name="cloud_sync_file">ariexpense_cloud_sync.json</string>
 </resources>

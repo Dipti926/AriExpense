@@ -223,6 +223,10 @@ class CloudSyncManager(
         }
     }
 
+    suspend fun mergeSnapshot(snapshot: CloudSyncSnapshot) = withContext(Dispatchers.IO) {
+        mergeSnapshotIntoLocal(snapshot)
+    }
+
     suspend fun exportTransactionsCsv(): String = withContext(Dispatchers.IO) {
         val accounts = db.accountDao().getAllIncludingDeleted().associateBy { it.id }
         val categories = db.categoryDao().getAllIncludingDeleted().associateBy { it.id }

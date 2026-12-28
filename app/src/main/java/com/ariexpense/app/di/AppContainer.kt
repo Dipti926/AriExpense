@@ -47,6 +47,10 @@ class AppContainer(private val appContext: Context) {
         driveClient = googleDriveSyncClient,
         preferencesRepository = preferencesRepository
     )
+    val backupImporter: BackupImporter = BackupImporter(
+        context = appContext,
+        cloudSyncManager = cloudSyncManager
+    )
 
     suspend fun ensureSeeded() {
         SeedData.seedIfEmpty(database)

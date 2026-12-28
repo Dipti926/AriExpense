@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         WealthSnapshotEntity::class,
         UserPreferenceEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AriExpenseDatabase : RoomDatabase() {

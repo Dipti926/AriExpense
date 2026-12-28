@@ -2,6 +2,7 @@ package com.ariexpense.app.ui.state
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -43,7 +44,7 @@ data class MainUiState(
     val transactions: List<TransactionEntity> = emptyList(),
     val currentMonthKey: String = DateUtils.currentMonthKey(),
     val selectedWealthMonthKey: String = DateUtils.currentMonthKey(),
-    val overallBudgetLimit: Double = 55000.0,
+    val overallBudgetLimit: Double = 0.0,
     val currentMonthExpense: Double = 0.0,
     val currentMonthIncome: Double = 0.0,
     val lastMonthExpense: Double = 0.0,
@@ -500,6 +501,41 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     suspend fun exportJsonBackup(): String = container.cloudSyncManager.exportSnapshotJson()
 
     suspend fun exportCsvBackup(): String = container.cloudSyncManager.exportTransactionsCsv()
+
+    fun addWealthItem(
+        name: String,
+        subtitle: String,
+        bucketType: WealthBucketType,
+        iconKey: String,
+        colorHex: Long,
+        initialValue: Double
+    ) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            container.wealthRepository.addWealthItem(
+                name = name,
+                subtitle = subtitle,
+                bucketType = bucketType,
+                iconKey = iconKey,
+                colorHex = colorHex,
+                initialMonthKey = _selectedWealthMonthKey.value,
+                initialValue = initialValue
+            )
+            _snackbarEvents.emit("Added '$name' to ${if (bucketType == WealthBucketType.ASSET) "Assets" else "Liabilities"}")
+        }
+    }
+
+    fun importBackupUri(uri: Uri) {
+        viewModelScope.launch {
+            container.backupImporter.importFromUri(uri)
+                .onSuccess { summary ->
+                    _snackbarEvents.emit(summary.toUserMessage())
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit("Import failed: ${err.message}")
+                }
+        }
+    }
 
     fun importJsonBackup(rawJson: String) {
         viewModelScope.launch {

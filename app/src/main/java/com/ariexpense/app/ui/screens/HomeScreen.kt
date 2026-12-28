@@ -104,7 +104,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = state.preferences.displayName,
+                        text = state.preferences.displayName.ifBlank { "AriExpense" },
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onBackground
@@ -338,22 +338,35 @@ fun HomeScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    val headlineAmount = abs(state.budgetRemaining)
-                    AnimatedCurrencyText(
-                        amount = headlineAmount,
-                        showDecimals = false,
-                        style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = if (isOver) CoralPrimary else MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (isOver) {
-                            "overspent of ${CurrencyFormatter.formatInr(state.overallBudgetLimit)}"
-                        } else {
-                            "remaining of ${CurrencyFormatter.formatInr(state.overallBudgetLimit)}"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isOver) CoralPrimary.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (state.overallBudgetLimit <= 0.0) {
+                        Text(
+                            text = "No budget set",
+                            style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Tap the settings icon above to set a monthly INR budget target.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        val headlineAmount = abs(state.budgetRemaining)
+                        AnimatedCurrencyText(
+                            amount = headlineAmount,
+                            showDecimals = false,
+                            style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = if (isOver) CoralPrimary else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (isOver) {
+                                "overspent of ${CurrencyFormatter.formatInr(state.overallBudgetLimit)}"
+                            } else {
+                                "remaining of ${CurrencyFormatter.formatInr(state.overallBudgetLimit)}"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isOver) CoralPrimary.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
                     Spacer(Modifier.height(14.dp))
                     BudgetCycleProgressBar(

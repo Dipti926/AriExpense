@@ -312,12 +312,12 @@ fun MoreScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Local Backup & Export",
+                        text = "Local Backup & Import",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Export JSON snapshot or CSV ledger offline alongside Google Drive sync.",
+                        text = "Export AriExpense backups (.json / .csv) or import & restore from AriExpense (.json), Cashew (.csv / .sql), and SQLite backups.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -332,7 +332,7 @@ fun MoreScreen(
                         ) {
                             Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("JSON")
+                            Text("Export JSON")
                         }
                         OutlinedButton(
                             onClick = onExportCsvClick,
@@ -341,17 +341,17 @@ fun MoreScreen(
                         ) {
                             Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("CSV")
+                            Text("Export CSV")
                         }
                     }
-                    OutlinedButton(
+                    Button(
                         onClick = onImportJsonClick,
                         shape = RoundedCornerShape(ExpressiveRadii.Button),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Import JSON Backup")
+                        Text("Import Backup (.json / .csv / .sql)", fontWeight = FontWeight.Bold)
                     }
                 }
             }

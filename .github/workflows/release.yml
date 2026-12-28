@@ -70,25 +70,26 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.0.0 — Initial Release
+          ## AriExpense v1.1.0 — Clean Blank Start & Cashew CSV / SQL Backup Importer
 
-          A Material 3 Expressive **Budget, Expense Tracker & Personal Wealth Tracker** for Android, built INR-first (`₹`, Indian numbering system, `K` / `L` / `Cr`).
-
-          ### Highlights
-          - **Material 3 Expressive UI:** Deep obsidian & warm charcoal dark-mode surfaces with dynamic wallpaper color support (`Sage Green`, `Warm Amber`, and `Dynamic Color`), scalloped hero cards, pill progress bars, and tactile haptic feedback.
-          - **INR-First Formatting:** Strict `en-IN` grouping (`₹5,04,710`, `₹1,42,397.65`) and compact Indian suffixes (`₹19.5K`, `₹5.25 L`, `₹1.25 Cr`).
-          - **Daily Cash Flow & Budget Tracker:** Quick-access account cards, hero budget card with `Today` billing cycle marker, smooth 30-day Cash Flow area chart, and quick `+` transaction logging.
-          - **Transactions Feed:** Date-grouped chronological history (`Today`, `Yesterday`), search & filter chips, swipe-to-delete, and soft-delete tombstone sync.
-          - **Budgets & Categories:** Editable overall & per-category INR limits with an interactive Expense Breakdown donut chart.
-          - **Personal Wealth / Net Worth Tracker:** Warm amber Net Worth hero card with MoM delta pills, Assets vs Liabilities ratio bar, 2-column Indian asset grid (`Savings & Cash`, `FD / RD`, `Stocks`, `Equity Mutual Funds`, `PPF / EPF / NPS`, `Gold / Real Estate`), liabilities tracking, and floating month selector pill (`< Dec 2026 ↕ >`).
-          - **Google Account Drive Cloud Sync:** Powered by Android Credential Manager (`GetSignInWithGoogleOption`) and Google Drive REST API v3 (`https://www.googleapis.com/auth/drive.file`), storing `ariexpense_cloud_sync.json` in a visible `AriExpense Backups` folder with WorkManager auto-sync, Sync Now / Restore, latest-`updatedAt` conflict resolution, and offline JSON/CSV backup fallback. See `CLOUD_SYNC_SETUP.md` for OAuth Client ID & SHA-1 setup.
-          - **Universal 32-bit + 64-bit APK:** Single installable APK supporting `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64` (`minSdk 26`, `targetSdk 35`).
+          ### Changelog
+          - **Clean Blank First-Launch State:** Removed all pre-seeded sample accounts, transactions, balances, budgets, 6-month wealth snapshots, and hardcoded user name. AriExpense now opens completely blank like a freshly installed app (`₹0`, zero accounts, zero transactions, zero budgets, zero wealth entries).
+          - **Custom Wealth Entries:** Added a `+ Add` button on the **Wealth & Balance** tab with quick Indian asset/liability templates (`Savings & Cash`, `FD / RD`, `Stocks`, `Equity Mutual Funds`, `PPF / EPF / NPS`, `Gold / Real Estate`, `Credit Card Bill`, `Loan / EMI`) or custom items.
+          - **Smart Local Backup Import (`.json`, `.csv`, `.sql`):**
+            - Import & restore **AriExpense `.json`** backups.
+            - Import **Cashew `.csv`** exports (plus AriExpense and generic budgeting app CSV formats with flexible header matching and RFC 4180 quote handling).
+            - Import **Cashew `.sql` / SQLite binary backups** (read-only via Android `SQLiteDatabase` when `SQLite format 3` magic header is detected) AND **plain-text `.sql` dump scripts** (`INSERT INTO wallets/categories/transactions/budgets VALUES (...)`).
+            - Added quick **"Import Backup / CSV / SQL"** shortcut directly in the empty Transactions state and updated the **More → Local Backup & Import** section.
+          - **Local Export:** Export full AriExpense `.json` backups and portable `.csv` transaction ledgers anytime offline.
+          - **Database Migration:** Bumped Room database schema version to `2` for clean fresh-install state.
+          - **Unit Tests:** Added `ExternalDataParsersTest` covering Cashew `.csv` and `.sql` dump parsing alongside `CurrencyFormatterTest`.
+          - **Universal 32-bit + 64-bit APK:** Single installable APK supporting `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64` (`minSdk 26`, `targetSdk 35`, `versionCode 2`, `versionName 1.1.0`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} (Initial Release)" \
+              --title "AriExpense ${TAG} — Blank Start & CSV/SQL Importer" \
               --notes-file release_notes.md \
               --latest
           fi

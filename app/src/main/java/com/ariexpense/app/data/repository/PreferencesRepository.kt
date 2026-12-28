@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 data class AppPreferences(
-    val displayName: String = "Aritra Nandy",
+    val displayName: String = "",
     val themeStyle: ThemeStyle = ThemeStyle.SAGE_GREEN,
     val autoSyncEnabled: Boolean = true,
     val lastSyncAt: Long? = null,
@@ -25,7 +25,7 @@ class PreferencesRepository(
     val preferences: Flow<AppPreferences> = preferenceDao.observeAll().map { rows ->
         val map = rows.associateBy({ it.key }, { it.value })
         AppPreferences(
-            displayName = map[SeedData.PrefKeys.DISPLAY_NAME]?.takeIf { it.isNotBlank() } ?: "Aritra Nandy",
+            displayName = map[SeedData.PrefKeys.DISPLAY_NAME].orEmpty(),
             themeStyle = map[SeedData.PrefKeys.THEME_STYLE]?.let {
                 runCatching { ThemeStyle.valueOf(it) }.getOrNull()
             } ?: ThemeStyle.SAGE_GREEN,
@@ -39,7 +39,7 @@ class PreferencesRepository(
     }
 
     suspend fun setDisplayName(name: String) {
-        save(SeedData.PrefKeys.DISPLAY_NAME, name.trim().ifEmpty { "Aritra Nandy" }, notifySync = true)
+        save(SeedData.PrefKeys.DISPLAY_NAME, name.trim(), notifySync = true)
     }
 
     suspend fun setThemeStyle(style: ThemeStyle) {

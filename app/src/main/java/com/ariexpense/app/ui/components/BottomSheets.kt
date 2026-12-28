@@ -668,3 +668,150 @@ fun EditBudgetSheet(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AddWealthItemSheet(
+    onDismiss: () -> Unit,
+    onCreate: (
+        name: String,
+        subtitle: String,
+        bucketType: WealthBucketType,
+        iconKey: String,
+        colorHex: Long,
+        initialValue: Double
+    ) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var bucketType by remember { mutableStateOf(WealthBucketType.ASSET) }
+    var name by remember { mutableStateOf("") }
+    var subtitle by remember { mutableStateOf("") }
+    var valueText by remember { mutableStateOf("") }
+    var selectedIcon by remember { mutableStateOf("savings") }
+    var selectedColor by remember { mutableLongStateOf(0xFF8EC18B) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Add Asset / Liability",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = bucketType == WealthBucketType.ASSET,
+                    onClick = {
+                        bucketType = WealthBucketType.ASSET
+                        selectedIcon = "savings"
+                        selectedColor = 0xFF8EC18B
+                    },
+                    label = { Text("Asset") },
+                    shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                )
+                FilterChip(
+                    selected = bucketType == WealthBucketType.LIABILITY,
+                    onClick = {
+                        bucketType = WealthBucketType.LIABILITY
+                        selectedIcon = "credit_card"
+                        selectedColor = 0xFFF26E84
+                    },
+                    label = { Text("Liability") },
+                    shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                )
+            }
+
+            Text(
+                text = "Quick Templates",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SeedData.wealthSuggestions
+                    .filter { it.bucketType == bucketType }
+                    .forEach { tpl ->
+                        FilterChip(
+                            selected = name.equals(tpl.name, ignoreCase = true),
+                            onClick = {
+                                name = tpl.name
+                                subtitle = tpl.subtitle
+                                selectedIcon = tpl.iconKey
+                                selectedColor = tpl.colorHex
+                            },
+                            label = { Text(tpl.name) },
+                            shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                        )
+                    }
+            }
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Name") },
+                placeholder = { Text("e.g., HDFC Savings, Nifty 50 SIP") },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = subtitle,
+                onValueChange = { subtitle = it },
+                label = { Text("Details (optional)") },
+                placeholder = { Text("Institution or account note") },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = valueText,
+                onValueChange = { if (it.matches(Regex("^\\d*\\.?\\d{0,2}$"))) valueText = it },
+                label = { Text("Current Value (INR)") },
+                prefix = { Text("₹ ") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Button(
+                onClick = {
+                    onCreate(
+                        name.trim(),
+                        subtitle.trim(),
+                        bucketType,
+                        selectedIcon,
+                        selectedColor,
+                        valueText.toDoubleOrNull() ?: 0.0
+                    )
+                    onDismiss()
+                },
+                enabled = name.isNotBlank(),
+                shape = RoundedCornerShape(ExpressiveRadii.Button),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Text("Add to Net Worth", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+

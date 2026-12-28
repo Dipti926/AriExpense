@@ -33,6 +33,7 @@ import com.ariexpense.app.data.model.CategorySpendingSummary
 import com.ariexpense.app.data.model.WealthItemWithDelta
 import com.ariexpense.app.ui.components.AddAccountSheet
 import com.ariexpense.app.ui.components.AddEditTransactionSheet
+import com.ariexpense.app.ui.components.AddWealthItemSheet
 import com.ariexpense.app.ui.components.EditBudgetSheet
 import com.ariexpense.app.ui.components.UpdateWealthValuationSheet
 import com.ariexpense.app.ui.navigation.AriBottomNavBar
@@ -80,6 +81,7 @@ private fun AriExpenseRoot(viewModel: MainViewModel) {
     var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
     var showAddAccountSheet by remember { mutableStateOf(false) }
     var editingWealthItem by remember { mutableStateOf<WealthItemWithDelta?>(null) }
+    var showAddWealthSheet by remember { mutableStateOf(false) }
     var showOverallBudgetSheet by remember { mutableStateOf(false) }
     var editingCategoryBudget by remember { mutableStateOf<CategorySpendingSummary?>(null) }
 
@@ -211,7 +213,8 @@ private fun AriExpenseRoot(viewModel: MainViewModel) {
                             editingTx = tx
                             showAddTxSheet = true
                         },
-                        onDeleteTransaction = viewModel::deleteTransaction
+                        onDeleteTransaction = viewModel::deleteTransaction,
+                        onImportClick = { importJsonLauncher.launch(arrayOf("*/*")) }
                     )
                 }
                 composable(AriDestination.BUDGETS.route) {
@@ -225,7 +228,8 @@ private fun AriExpenseRoot(viewModel: MainViewModel) {
                     WealthScreen(
                         state = state,
                         onShiftMonth = viewModel::shiftWealthMonth,
-                        onWealthItemClick = { editingWealthItem = it }
+                        onWealthItemClick = { editingWealthItem = it },
+                        onAddWealthItemClick = { showAddWealthSheet = true }
                     )
                 }
                 composable(AriDestination.MORE.route) {
@@ -240,7 +244,7 @@ private fun AriExpenseRoot(viewModel: MainViewModel) {
                         onThemeStyleSelect = viewModel::updateThemeStyle,
                         onExportJsonClick = { exportJsonLauncher.launch("ariexpense_backup.json") },
                         onExportCsvClick = { exportCsvLauncher.launch("ariexpense_transactions.csv") },
-                        onImportJsonClick = { importJsonLauncher.launch(arrayOf("application/json", "*/*")) }
+                        onImportJsonClick = { importJsonLauncher.launch(arrayOf("*/*")) }
                     )
                 }
             }
@@ -267,6 +271,13 @@ private fun AriExpenseRoot(viewModel: MainViewModel) {
         AddAccountSheet(
             onDismiss = { showAddAccountSheet = false },
             onCreate = viewModel::addAccount
+        )
+    }
+
+    if (showAddWealthSheet) {
+        AddWealthItemSheet(
+            onDismiss = { showAddWealthSheet = false },
+            onCreate = viewModel::addWealthItem
         )
     }
 

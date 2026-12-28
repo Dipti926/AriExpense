@@ -55,6 +55,7 @@ fun WealthScreen(
     state: MainUiState,
     onShiftMonth: (Long) -> Unit,
     onWealthItemClick: (WealthItemWithDelta) -> Unit,
+    onAddWealthItemClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalHapticFeedback.current
@@ -75,16 +76,34 @@ fun WealthScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Text(
-                    text = "Wealth & Balance",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "Tap any card to update valuation for $monthDisplay",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Wealth & Balance",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (state.wealthAssets.isEmpty() && state.wealthLiabilities.isEmpty()) {
+                                "Add assets or liabilities to track your net worth"
+                            } else {
+                                "Tap any card to update valuation for $monthDisplay"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = onAddWealthItemClick,
+                        shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                    ) {
+                        Text("+ Add", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
 
             // 1. Hero Net Worth Card (Warm Amber aesthetic)
@@ -171,24 +190,44 @@ fun WealthScreen(
             }
 
             val assetPairs = state.wealthAssets.chunked(2)
-            assetPairs.forEach { pair ->
-                item(key = "assets_${pair.joinToString("_") { it.itemId }}") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            if (assetPairs.isEmpty()) {
+                item(key = "assets_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(ExpressiveRadii.GridTile),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(ExpressiveRadii.GridTile))
+                            .clickable { onAddWealthItemClick() }
                     ) {
-                        pair.forEach { item ->
-                            WealthGridCard(
-                                item = item,
-                                isLiability = false,
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onWealthItemClick(item)
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
+                        Text(
+                            text = "No assets added yet. Tap + Add to track Savings, FD/RD, Stocks, Mutual Funds, PPF, or Gold.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(18.dp)
+                        )
+                    }
+                }
+            } else {
+                assetPairs.forEach { pair ->
+                    item(key = "assets_${pair.joinToString("_") { it.itemId }}") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            pair.forEach { item ->
+                                WealthGridCard(
+                                    item = item,
+                                    isLiability = false,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onWealthItemClick(item)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -204,7 +243,25 @@ fun WealthScreen(
                 )
             }
 
-            state.wealthLiabilities.forEach { item ->
+            if (state.wealthLiabilities.isEmpty()) {
+                item(key = "liabilities_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(ExpressiveRadii.GridTile),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(ExpressiveRadii.GridTile))
+                            .clickable { onAddWealthItemClick() }
+                    ) {
+                        Text(
+                            text = "No liabilities added yet. Tap + Add to track Credit Cards, Loans, or EMIs.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(18.dp)
+                        )
+                    }
+                }
+            } else state.wealthLiabilities.forEach { item ->
                 item(key = item.itemId) {
                     Surface(
                         shape = RoundedCornerShape(ExpressiveRadii.GridTile),

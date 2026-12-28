@@ -62,6 +62,7 @@ fun TransactionsScreen(
     state: MainUiState,
     onEditTransaction: (TransactionEntity) -> Unit,
     onDeleteTransaction: (String) -> Unit,
+    onImportClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var searchQuery by remember { mutableStateOf("") }
@@ -170,12 +171,34 @@ fun TransactionsScreen(
                         .fillMaxWidth()
                         .padding(top = 18.dp)
                 ) {
-                    Text(
-                        text = "No matching transactions. Tap + to add one.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = if (state.transactions.isEmpty()) "No transactions yet"
+                            else "No matching transactions",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (state.transactions.isEmpty()) {
+                                "Tap + to log your first entry, or import a backup (.json, Cashew .csv, or .sql)."
+                            } else {
+                                "Try clearing your search or filter chips."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (state.transactions.isEmpty()) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = onImportClick,
+                                shape = RoundedCornerShape(ExpressiveRadii.Button)
+                            ) {
+                                Text("Import Backup / CSV / SQL")
+                            }
+                        }
+                    }
                 }
             }
         } else {

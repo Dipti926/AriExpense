@@ -1,0 +1,672 @@
+package com.ariexpense.app.data.sync
+
+import com.ariexpense.app.data.model.AccountType
+import com.ariexpense.app.data.model.CloudSyncSnapshot
+import com.ariexpense.app.data.model.SyncAccountDto
+import com.ariexpense.app.data.model.SyncBudgetDto
+import com.ariexpense.app.data.model.SyncCategoryDto
+import com.ariexpense.app.data.model.SyncTransactionDto
+import com.ariexpense.app.data.model.TransactionType
+import com.ariexpense.app.util.DateUtils
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+
+data class ImportSummary(
+    val sourceFormat: String,
+    val transactionsImported: Int,
+    val accountsImported: Int,
+    val categoriesImported: Int,
+    val budgetsImported: Int
+) {
+    fun toUserMessage(): String = buildString {
+        append("Imported from $sourceFormat: ")
+        val parts = mutableListOf<String>()
+        if (transactionsImported > 0) parts.add("$transactionsImported transactions")
+        if (accountsImported > 0) parts.add("$accountsImported accounts")
+        if (categoriesImported > 0) parts.add("$categoriesImported categories")
+        if (budgetsImported > 0) parts.add("$budgetsImported budgets")
+        append(if (parts.isEmpty()) "no records found" else parts.joinToString(", "))
+    }
+}
+
+/**
+ * Pure Kotlin parsers for importing CSV exports and plain-text SQL dumps
+ * from budgeting apps like Cashew, as well as AriExpense's own CSV format.
+ */
+object ExternalDataParsers {
+
+    private val zone: ZoneId = ZoneId.systemDefault()
+    private val defaultPalette = listOf(
+        0xFF8EC18B, 0xFFF6D096, 0xFF9AC5F4, 0xFFC5A3FF,
+        0xFFF4A8D4, 0xFFFFB48A, 0xFF7CD4C8, 0xFFA7D8A4
+    )
+
+    fun parseCsvToSnapshot(
+        csvContent: String,
+        now: Long = System.currentTimeMillis()
+    ): Pair<CloudSyncSnapshot, ImportSummary> {
+        val cleaned = csvContent.removePrefix("\uFEFF")
+        val rows = parseRfc4180Csv(cleaned)
+        require(rows.size >= 2) { "CSV file is empty or missing data rows." }
+
+        val headers = rows.first().map { it.trim().lowercase(Locale.ENGLISH) }
+        fun colIndex(vararg names: String): Int {
+            return headers.indexOfFirst { h -> names.any { it == h } }
+        }
+
+        val amountIdx = colIndex("amount", "amount_inr", "value", "cost", "sum")
+        val titleIdx = colIndex("title", "name", "description", "merchant", "payee", "memo")
+        val noteIdx = colIndex("note", "notes", "comment", "comments", "details")
+        val dateIdx = colIndex("date", "date_created", "timestamp", "time", "transaction date")
+        val accountIdx = colIndex("account", "wallet", "account name", "wallet name", "payment method")
+        val categoryIdx = colIndex("category name", "category", "cat", "group")
+        val subcategoryIdx = colIndex("subcategory name", "subcategory", "sub category")
+        val incomeIdx = colIndex("income", "is_income", "isincome")
+        val typeIdx = colIndex("type", "transaction type", "tx_type")
+        val colorIdx = colIndex("color", "colour")
+
+        require(amountIdx >= 0) { "CSV is missing an 'amount' column." }
+
+        val accountsByName = linkedMapOf<String, SyncAccountDto>()
+        val categoriesByName = linkedMapOf<String, SyncCategoryDto>()
+        val accountBalances = mutableMapOf<String, Double>()
+        val transactions = mutableListOf<SyncTransactionDto>()
+
+        for (i in 1 until rows.size) {
+            val row = rows[i]
+            if (row.all { it.isBlank() }) continue
+
+            val rawAmountStr = row.getOrNull(amountIdx)?.trim().orEmpty()
+                .replace(",", "")
+                .replace("₹", "")
+                .replace("$", "")
+                .replace("€", "")
+                .replace("£", "")
+                .trim()
+            val rawAmount = rawAmountStr.toDoubleOrNull() ?: continue
+            val absAmount = abs(rawAmount)
+            if (absAmount <= 0.0) continue
+
+            val rawType = typeIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim()?.lowercase(Locale.ENGLISH) }.orEmpty()
+            val rawIncome = incomeIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim()?.lowercase(Locale.ENGLISH) }.orEmpty()
+
+            val txType = when {
+                rawType == "transfer" || rawType.contains("transfer") -> TransactionType.TRANSFER
+                rawIncome in setOf("true", "1", "yes", "income") -> TransactionType.INCOME
+                rawType == "income" || rawType == "credit" || rawType == "deposit" -> TransactionType.INCOME
+                rawIncome in setOf("false", "0", "no") -> TransactionType.EXPENSE
+                rawType == "expense" || rawType == "debit" || rawType == "withdrawal" -> TransactionType.EXPENSE
+                rawAmount > 0 && rawType.isEmpty() && rawIncome.isEmpty() -> TransactionType.INCOME
+                else -> TransactionType.EXPENSE
+            }
+
+            val accountName = accountIdx.takeIf { it >= 0 }
+                ?.let { row.getOrNull(it)?.trim() }
+                ?.takeIf { it.isNotBlank() }
+                ?: "Imported Account"
+
+            val account = accountsByName.getOrPut(accountName.lowercase(Locale.ENGLISH)) {
+                val id = slugId("acc_imp", accountName)
+                SyncAccountDto(
+                    id = id,
+                    name = accountName,
+                    institution = "Imported from CSV",
+                    accountType = guessAccountType(accountName),
+                    initialBalance = 0.0,
+                    currentBalance = 0.0,
+                    colorHex = colorForIndex(accountsByName.size),
+                    isDefault = accountsByName.isEmpty(),
+                    updatedAt = now
+                )
+            }
+
+            val catNameRaw = categoryIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val subCatRaw = subcategoryIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val categoryName = when {
+                catNameRaw.isNotBlank() -> catNameRaw
+                txType == TransactionType.INCOME -> "Salary & Income"
+                txType == TransactionType.TRANSFER -> "Transfer"
+                else -> "Uncategorized"
+            }
+
+            val categoryColor = colorIdx.takeIf { it >= 0 }
+                ?.let { parseColorHex(row.getOrNull(it)) }
+                ?: colorForIndex(categoriesByName.size)
+
+            val category = categoriesByName.getOrPut(categoryName.lowercase(Locale.ENGLISH)) {
+                val id = matchStandardCategoryId(categoryName, txType) ?: slugId("cat_imp", categoryName)
+                SyncCategoryDto(
+                    id = id,
+                    name = categoryName,
+                    iconKey = guessCategoryIcon(categoryName, txType),
+                    colorHex = categoryColor,
+                    isIncome = txType == TransactionType.INCOME,
+                    defaultBudget = 0.0,
+                    sortOrder = 20 + categoriesByName.size,
+                    updatedAt = now
+                )
+            }
+
+            val rawTitle = titleIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val rawNote = noteIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val combinedNote = listOf(subCatRaw, rawNote).filter { it.isNotBlank() }.joinToString(" • ")
+            val title = rawTitle.ifBlank { if (subCatRaw.isNotBlank()) subCatRaw else categoryName }
+
+            val rawDate = dateIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val timestamp = parseFlexibleDate(rawDate) ?: now
+
+            val txId = "tx_csv_${stableHash("$timestamp|$title|$absAmount|$accountName|$i")}"
+            transactions.add(
+                SyncTransactionDto(
+                    id = txId,
+                    title = title,
+                    amount = absAmount,
+                    type = txType.name,
+                    categoryId = category.id,
+                    accountId = account.id,
+                    toAccountId = null,
+                    timestamp = timestamp,
+                    notes = combinedNote,
+                    updatedAt = now
+                )
+            )
+
+            val delta = when (txType) {
+                TransactionType.INCOME -> absAmount
+                TransactionType.EXPENSE -> -absAmount
+                TransactionType.TRANSFER -> -absAmount
+            }
+            accountBalances[account.id] = (accountBalances[account.id] ?: 0.0) + delta
+        }
+
+        val finalAccounts = accountsByName.values.map { acc ->
+            acc.copy(currentBalance = accountBalances[acc.id] ?: 0.0)
+        }
+
+        val isCashew = headers.contains("category name") || headers.contains("subcategory name") || headers.contains("income")
+        val formatLabel = if (isCashew) "Cashew CSV" else "CSV"
+
+        val snapshot = CloudSyncSnapshot(
+            schemaVersion = 1,
+            appName = "AriExpense",
+            exportedAt = now,
+            accounts = finalAccounts,
+            categories = categoriesByName.values.toList(),
+            transactions = transactions
+        )
+        return snapshot to ImportSummary(
+            sourceFormat = formatLabel,
+            transactionsImported = transactions.size,
+            accountsImported = finalAccounts.size,
+            categoriesImported = categoriesByName.size,
+            budgetsImported = 0
+        )
+    }
+
+    /**
+     * Parses plain-text SQL dumps containing `INSERT INTO ... VALUES (...);` statements,
+     * supporting Cashew table schemas (`wallets`, `categories`, `transactions`, `budgets`).
+     */
+    fun parseSqlDumpToSnapshot(
+        sqlText: String,
+        now: Long = System.currentTimeMillis()
+    ): Pair<CloudSyncSnapshot, ImportSummary> {
+        val inserts = parseInsertStatements(sqlText)
+        require(inserts.isNotEmpty()) {
+            "No SQL INSERT statements found. Ensure the .sql file is a valid SQLite backup or SQL dump."
+        }
+
+        val walletRows = inserts.filter { it.table in setOf("wallets", "accounts", "wallet", "account") }
+        val categoryRows = inserts.filter { it.table in setOf("categories", "category") }
+        val txRows = inserts.filter { it.table in setOf("transactions", "transaction", "expenses", "records") }
+        val budgetRows = inserts.filter { it.table in setOf("budgets", "budget") }
+
+        return mapRawTablesToSnapshot(
+            walletRows = walletRows.map { it.values },
+            categoryRows = categoryRows.map { it.values },
+            txRows = txRows.map { it.values },
+            budgetRows = budgetRows.map { it.values },
+            sourceFormat = "Cashew SQL",
+            now = now
+        )
+    }
+
+    fun mapRawTablesToSnapshot(
+        walletRows: List<Map<String, String?>>,
+        categoryRows: List<Map<String, String?>>,
+        txRows: List<Map<String, String?>>,
+        budgetRows: List<Map<String, String?>>,
+        sourceFormat: String,
+        now: Long = System.currentTimeMillis()
+    ): Pair<CloudSyncSnapshot, ImportSummary> {
+        val accountsByPk = linkedMapOf<String, SyncAccountDto>()
+        walletRows.forEachIndexed { idx, row ->
+            val pk = row.pick("wallet_pk", "id", "pk") ?: "w_$idx"
+            val name = row.pick("name", "title", "wallet_name")?.takeIf { it.isNotBlank() } ?: "Wallet ${idx + 1}"
+            val color = parseColorHex(row.pick("colour", "color")) ?: colorForIndex(idx)
+            val id = slugId("acc_sql", pk)
+            accountsByPk[pk] = SyncAccountDto(
+                id = id,
+                name = name,
+                institution = "Imported ($sourceFormat)",
+                accountType = guessAccountType(name),
+                initialBalance = 0.0,
+                currentBalance = 0.0,
+                colorHex = color,
+                isDefault = idx == 0,
+                updatedAt = now
+            )
+        }
+
+        val categoriesByPk = linkedMapOf<String, SyncCategoryDto>()
+        categoryRows.forEachIndexed { idx, row ->
+            val pk = row.pick("category_pk", "id", "pk") ?: "c_$idx"
+            val name = row.pick("name", "title", "category_name")?.takeIf { it.isNotBlank() } ?: "Category ${idx + 1}"
+            val isIncome = row.pick("income", "is_income")?.toBoolFlexible() ?: false
+            val color = parseColorHex(row.pick("colour", "color")) ?: colorForIndex(idx)
+            val stdId = matchStandardCategoryId(name, if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE)
+            val id = stdId ?: slugId("cat_sql", pk)
+            categoriesByPk[pk] = SyncCategoryDto(
+                id = id,
+                name = name,
+                iconKey = guessCategoryIcon(name, if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE),
+                colorHex = color,
+                isIncome = isIncome,
+                defaultBudget = 0.0,
+                sortOrder = 20 + idx,
+                updatedAt = now
+            )
+        }
+
+        val extraAccounts = linkedMapOf<String, SyncAccountDto>()
+        val extraCategories = linkedMapOf<String, SyncCategoryDto>()
+        val balanceByAccountId = mutableMapOf<String, Double>()
+        val transactions = mutableListOf<SyncTransactionDto>()
+
+        txRows.forEachIndexed { idx, row ->
+            val rawAmtStr = row.pick("amount", "value", "cost") ?: return@forEachIndexed
+            val rawAmt = rawAmtStr.replace(",", "").toDoubleOrNull() ?: return@forEachIndexed
+            val absAmt = abs(rawAmt)
+            if (absAmt <= 0.0) return@forEachIndexed
+
+            val incomeFlag = row.pick("income", "is_income")?.toBoolFlexible()
+            val rawType = row.pick("type", "tx_type")?.lowercase(Locale.ENGLISH).orEmpty()
+            val txType = when {
+                rawType.contains("transfer") -> TransactionType.TRANSFER
+                incomeFlag == true || rawType == "income" -> TransactionType.INCOME
+                incomeFlag == false || rawType == "expense" -> TransactionType.EXPENSE
+                rawAmt > 0 -> TransactionType.INCOME
+                else -> TransactionType.EXPENSE
+            }
+
+            val walletFk = row.pick("wallet_fk", "account_id", "account", "wallet") ?: "default"
+            val account = accountsByPk[walletFk] ?: extraAccounts.getOrPut(walletFk) {
+                val accName = if (walletFk == "default") "Imported Account" else walletFk
+                SyncAccountDto(
+                    id = slugId("acc_sql", walletFk),
+                    name = accName,
+                    institution = "Imported ($sourceFormat)",
+                    accountType = guessAccountType(accName),
+                    initialBalance = 0.0,
+                    currentBalance = 0.0,
+                    colorHex = colorForIndex(accountsByPk.size + extraAccounts.size),
+                    isDefault = accountsByPk.isEmpty() && extraAccounts.isEmpty(),
+                    updatedAt = now
+                )
+            }
+
+            val catFk = row.pick("category_fk", "category_id", "category") ?: "other"
+            val category = categoriesByPk[catFk] ?: extraCategories.getOrPut(catFk) {
+                val cName = when {
+                    catFk != "other" -> catFk
+                    txType == TransactionType.INCOME -> "Salary & Income"
+                    txType == TransactionType.TRANSFER -> "Transfer"
+                    else -> "Uncategorized"
+                }
+                SyncCategoryDto(
+                    id = matchStandardCategoryId(cName, txType) ?: slugId("cat_sql", catFk),
+                    name = cName,
+                    iconKey = guessCategoryIcon(cName, txType),
+                    colorHex = colorForIndex(categoriesByPk.size + extraCategories.size),
+                    isIncome = txType == TransactionType.INCOME,
+                    defaultBudget = 0.0,
+                    sortOrder = 50 + extraCategories.size,
+                    updatedAt = now
+                )
+            }
+
+            val pk = row.pick("transaction_pk", "id", "pk") ?: "sql_$idx"
+            val name = row.pick("name", "title", "description")?.takeIf { it.isNotBlank() } ?: category.name
+            val note = row.pick("note", "notes", "comment").orEmpty()
+            val rawDate = row.pick("date_created", "date", "timestamp", "created_at").orEmpty()
+            val timestamp = parseFlexibleDate(rawDate) ?: now
+
+            transactions.add(
+                SyncTransactionDto(
+                    id = slugId("tx_sql", pk),
+                    title = name,
+                    amount = absAmt,
+                    type = txType.name,
+                    categoryId = category.id,
+                    accountId = account.id,
+                    toAccountId = null,
+                    timestamp = timestamp,
+                    notes = note,
+                    updatedAt = now
+                )
+            )
+
+            val delta = when (txType) {
+                TransactionType.INCOME -> absAmt
+                TransactionType.EXPENSE -> -absAmt
+                TransactionType.TRANSFER -> -absAmt
+            }
+            balanceByAccountId[account.id] = (balanceByAccountId[account.id] ?: 0.0) + delta
+        }
+
+        val currentMonth = DateUtils.currentMonthKey()
+        val budgets = mutableListOf<SyncBudgetDto>()
+        budgetRows.forEachIndexed { idx, row ->
+            val rawAmt = row.pick("amount", "limit", "limit_amount")?.replace(",", "")?.toDoubleOrNull()
+                ?: return@forEachIndexed
+            if (rawAmt <= 0.0) return@forEachIndexed
+            val pk = row.pick("budget_pk", "id", "pk") ?: "b_$idx"
+            val catFk = row.pick("category_fks", "category_fk", "category_id")
+            val mappedCatId = catFk?.let { categoriesByPk[it]?.id }
+            budgets.add(
+                SyncBudgetDto(
+                    id = if (mappedCatId == null && idx == 0) "bud_${currentMonth}_overall" else slugId("bud_sql", pk),
+                    monthKey = currentMonth,
+                    categoryId = mappedCatId,
+                    limitAmount = abs(rawAmt),
+                    updatedAt = now
+                )
+            )
+        }
+
+        val allAccounts = (accountsByPk.values + extraAccounts.values).map { acc ->
+            acc.copy(currentBalance = balanceByAccountId[acc.id] ?: acc.currentBalance)
+        }
+        val allCategories = (categoriesByPk.values + extraCategories.values).toList()
+
+        val snapshot = CloudSyncSnapshot(
+            schemaVersion = 1,
+            appName = "AriExpense",
+            exportedAt = now,
+            accounts = allAccounts,
+            categories = allCategories,
+            transactions = transactions,
+            budgets = budgets
+        )
+        return snapshot to ImportSummary(
+            sourceFormat = sourceFormat,
+            transactionsImported = transactions.size,
+            accountsImported = allAccounts.size,
+            categoriesImported = allCategories.size,
+            budgetsImported = budgets.size
+        )
+    }
+
+    internal data class ParsedInsert(
+        val table: String,
+        val values: Map<String, String?>
+    )
+
+    internal fun parseInsertStatements(sql: String): List<ParsedInsert> {
+        val results = mutableListOf<ParsedInsert>()
+        val regex = Regex(
+            pattern = """INSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`"'\[]?(\w+)[`"'\]]?\s*\(([^)]+)\)\s*VALUES\s*(.+?);""",
+            options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        regex.findAll(sql).forEach { match ->
+            val table = match.groupValues[1].lowercase(Locale.ENGLISH)
+            val cols = match.groupValues[2].split(",").map {
+                it.trim().trim('`', '"', '\'', '[', ']').lowercase(Locale.ENGLISH)
+            }
+            val tuplesBlock = match.groupValues[3]
+            val tuples = splitSqlValueTuples(tuplesBlock)
+            tuples.forEach { tuple ->
+                val rawVals = splitSqlRowValues(tuple)
+                if (rawVals.size == cols.size) {
+                    val map = linkedMapOf<String, String?>()
+                    cols.forEachIndexed { idx, col ->
+                        map[col] = rawVals[idx]
+                    }
+                    results.add(ParsedInsert(table, map))
+                }
+            }
+        }
+        return results
+    }
+
+    private fun splitSqlValueTuples(block: String): List<String> {
+        val tuples = mutableListOf<String>()
+        var inQuote = false
+        var depth = 0
+        var start = -1
+        var i = 0
+        while (i < block.length) {
+            val c = block[i]
+            if (c == '\'') {
+                if (inQuote && i + 1 < block.length && block[i + 1] == '\'') {
+                    i += 2
+                    continue
+                }
+                inQuote = !inQuote
+            } else if (!inQuote) {
+                if (c == '(') {
+                    if (depth == 0) start = i + 1
+                    depth++
+                } else if (c == ')') {
+                    depth--
+                    if (depth == 0 && start >= 0) {
+                        tuples.add(block.substring(start, i))
+                        start = -1
+                    }
+                }
+            }
+            i++
+        }
+        return tuples
+    }
+
+    private fun splitSqlRowValues(tuple: String): List<String?> {
+        val vals = mutableListOf<String?>()
+        val sb = StringBuilder()
+        var inQuote = false
+        var wasQuoted = false
+        var i = 0
+        while (i < tuple.length) {
+            val c = tuple[i]
+            if (c == '\'') {
+                if (!inQuote) {
+                    inQuote = true
+                    wasQuoted = true
+                } else if (i + 1 < tuple.length && tuple[i + 1] == '\'') {
+                    sb.append('\'')
+                    i += 2
+                    continue
+                } else {
+                    inQuote = false
+                }
+            } else if (c == ',' && !inQuote) {
+                val raw = sb.toString()
+                vals.add(if (!wasQuoted && raw.trim().equals("NULL", ignoreCase = true)) null else if (wasQuoted) raw else raw.trim())
+                sb.clear()
+                wasQuoted = false
+            } else {
+                sb.append(c)
+            }
+            i++
+        }
+        val last = sb.toString()
+        vals.add(if (!wasQuoted && last.trim().equals("NULL", ignoreCase = true)) null else if (wasQuoted) last else last.trim())
+        return vals
+    }
+
+    internal fun parseRfc4180Csv(content: String): List<List<String>> {
+        val rows = mutableListOf<List<String>>()
+        var currentRow = mutableListOf<String>()
+        val field = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < content.length) {
+            val c = content[i]
+            when {
+                c == '"' -> {
+                    if (inQuotes && i + 1 < content.length && content[i + 1] == '"') {
+                        field.append('"')
+                        i++
+                    } else {
+                        inQuotes = !inQuotes
+                    }
+                }
+                c == ',' && !inQuotes -> {
+                    currentRow.add(field.toString())
+                    field.clear()
+                }
+                (c == '\n' || c == '\r') && !inQuotes -> {
+                    if (c == '\r' && i + 1 < content.length && content[i + 1] == '\n') i++
+                    currentRow.add(field.toString())
+                    field.clear()
+                    if (currentRow.any { it.isNotBlank() }) rows.add(currentRow)
+                    currentRow = mutableListOf()
+                }
+                else -> field.append(c)
+            }
+            i++
+        }
+        if (field.isNotEmpty() || currentRow.isNotEmpty()) {
+            currentRow.add(field.toString())
+            if (currentRow.any { it.isNotBlank() }) rows.add(currentRow)
+        }
+        return rows
+    }
+
+    private fun parseFlexibleDate(raw: String): Long? {
+        if (raw.isBlank()) return null
+        // Unix epoch seconds or milliseconds
+        raw.toLongOrNull()?.let { num ->
+            return if (num < 10_000_000_000L) num * 1000L else num
+        }
+        // Try ISO Instant / OffsetDateTime
+        runCatching { return Instant.parse(raw).toEpochMilli() }
+        val normalized = raw.replace('T', ' ').substringBefore('Z').substringBefore('+')
+        val dateTimePatterns = listOf(
+            "yyyy-MM-dd HH:mm:ss.SSSSSS",
+            "yyyy-MM-dd HH:mm:ss.SSS",
+            "yyyy-MM-dd HH:mm:ss",
+            "yyyy-MM-dd HH:mm",
+            "dd/MM/yyyy HH:mm:ss",
+            "dd-MM-yyyy HH:mm:ss",
+            "MM/dd/yyyy HH:mm:ss"
+        )
+        for (p in dateTimePatterns) {
+            runCatching {
+                val ldt = LocalDateTime.parse(normalized.trim(), DateTimeFormatter.ofPattern(p, Locale.ENGLISH))
+                return ldt.atZone(zone).toInstant().toEpochMilli()
+            }
+        }
+        val datePatterns = listOf("yyyy-MM-dd", "dd/MM/yyyy", "dd-MM-yyyy", "MM/dd/yyyy", "d MMM yyyy")
+        for (p in datePatterns) {
+            runCatching {
+                val ld = LocalDate.parse(normalized.trim().substringBefore(' '), DateTimeFormatter.ofPattern(p, Locale.ENGLISH))
+                return ld.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+            }
+        }
+        return null
+    }
+
+    private fun Map<String, String?>.pick(vararg keys: String): String? {
+        for (k in keys) {
+            val found = this[k] ?: entries.firstOrNull { it.key.equals(k, ignoreCase = true) }?.value
+            if (!found.isNullOrBlank()) return found
+        }
+        return null
+    }
+
+    private fun String.toBoolFlexible(): Boolean {
+        val v = trim().lowercase(Locale.ENGLISH)
+        return v == "true" || v == "1" || v == "yes"
+    }
+
+    private fun matchStandardCategoryId(name: String, type: TransactionType): String? {
+        if (type == TransactionType.TRANSFER) return "cat_transfer"
+        val n = name.lowercase(Locale.ENGLISH)
+        return when {
+            n.contains("food") || n.contains("dining") || n.contains("restaurant") || n.contains("coffee") -> "cat_food"
+            n.contains("grocer") || n.contains("supermarket") -> "cat_groceries"
+            n.contains("hous") || n.contains("rent") || n.contains("bill") || n.contains("utilit") -> "cat_housing"
+            n.contains("transport") || n.contains("fuel") || n.contains("petrol") || n.contains("travel") || n.contains("cab") -> "cat_transport"
+            n.contains("shop") || n.contains("cloth") || n.contains("amazon") -> "cat_shopping"
+            n.contains("entertain") || n.contains("movie") || n.contains("subscri") -> "cat_entertainment"
+            n.contains("health") || n.contains("medic") || n.contains("insur") || n.contains("pharma") -> "cat_health"
+            type == TransactionType.INCOME || n.contains("salary") || n.contains("income") -> "cat_salary"
+            else -> null
+        }
+    }
+
+    private fun guessCategoryIcon(name: String, type: TransactionType): String {
+        val std = matchStandardCategoryId(name, type)
+        return when (std) {
+            "cat_food" -> "restaurant"
+            "cat_groceries" -> "shopping_basket"
+            "cat_housing" -> "home"
+            "cat_transport" -> "directions_car"
+            "cat_shopping" -> "shopping_bag"
+            "cat_entertainment" -> "movie"
+            "cat_health" -> "medical_services"
+            "cat_salary" -> "payments"
+            "cat_transfer" -> "swap_horiz"
+            else -> if (type == TransactionType.INCOME) "payments" else "shopping_bag"
+        }
+    }
+
+    private fun guessAccountType(name: String): String {
+        val n = name.lowercase(Locale.ENGLISH)
+        return when {
+            n.contains("credit") || n.contains("card") -> AccountType.CREDIT_CARD.name
+            n.contains("upi") || n.contains("cash") || n.contains("wallet") || n.contains("gpay") -> AccountType.UPI_CASH.name
+            n.contains("fd") || n.contains("rd") || n.contains("deposit") -> AccountType.FD_RD.name
+            n.contains("stock") || n.contains("zerodha") || n.contains("equity") -> AccountType.STOCKS.name
+            n.contains("mutual") || n.contains("sip") -> AccountType.MUTUAL_FUNDS.name
+            n.contains("ppf") || n.contains("epf") || n.contains("nps") -> AccountType.RETIREMENT.name
+            n.contains("gold") -> AccountType.GOLD.name
+            else -> AccountType.SAVINGS.name
+        }
+    }
+
+    private fun parseColorHex(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        val cleaned = raw.trim().removePrefix("#").removePrefix("0x").removePrefix("0X")
+        if (cleaned.length == 6 && cleaned.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return ("FF$cleaned").toLongOrNull(16)
+        }
+        if (cleaned.length == 8 && cleaned.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+            return cleaned.toLongOrNull(16)
+        }
+        return cleaned.toLongOrNull()?.let { num ->
+            if (num in 0..0xFFFFFFFFL) num or 0xFF000000L else null
+        }
+    }
+
+    private fun colorForIndex(idx: Int): Long = defaultPalette[idx % defaultPalette.size]
+
+    private fun slugId(prefix: String, raw: String): String {
+        val slug = raw.lowercase(Locale.ENGLISH)
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .take(28)
+            .ifEmpty { stableHash(raw) }
+        return "${prefix}_$slug"
+    }
+
+    private fun stableHash(value: String): String {
+        return abs(value.hashCode()).toString(16)
+    }
+}
