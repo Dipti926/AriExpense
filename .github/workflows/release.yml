@@ -29,13 +29,15 @@ jobs:
 
       - name: Generate debug keystore for releaseFallback signing
         run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+          mkdir -p "$HOME/.android"
+          KS_PATH="$HOME/.android/debug.keystore"
+          if [ ! -f "$KS_PATH" ]; then
+            keytool -genkeypair -v -keystore "$KS_PATH" \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          echo "RELEASE_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
@@ -44,6 +46,9 @@ jobs:
         run: ./gradlew assembleRelease --stacktrace
         env:
           ARIEXPENSE_WEB_CLIENT_ID: ${{ secrets.ARIEXPENSE_WEB_CLIENT_ID || '' }}
+          RELEASE_KEYSTORE_PASSWORD: android
+          RELEASE_KEY_ALIAS: androiddebugkey
+          RELEASE_KEY_PASSWORD: android
 
       - name: Prepare universal APK artifact
         run: |
