@@ -79,7 +79,10 @@ fun AriBottomNavBar(
                     Text(
                         text = dest.label,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1
+                        fontSize = androidx.compose.ui.unit.TextUnit(9.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        letterSpacing = androidx.compose.ui.unit.TextUnit(-0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        maxLines = 1,
+                        softWrap = false
                     )
                 },
                 alwaysShowLabel = true,

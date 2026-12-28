@@ -141,15 +141,7 @@ private fun AriExpenseRoot(viewModel: MainViewModel) {
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                }.onSuccess { raw ->
-                    if (!raw.isNullOrBlank()) viewModel.importJsonBackup(raw)
-                }.onFailure {
-                    snackbarHostState.showSnackbar("Import failed: ${it.message}")
-                }
-            }
+            viewModel.importBackupUri(uri)
         }
     }
 

@@ -97,7 +97,13 @@ class BackupImporter(
                         while (cursor.moveToNext()) {
                             val map = linkedMapOf<String, String?>()
                             for (i in colNames.indices) {
-                                map[colNames[i]] = if (cursor.isNull(i)) null else cursor.getString(i)
+                                map[colNames[i]] = when (cursor.getType(i)) {
+                                    android.database.Cursor.FIELD_TYPE_NULL -> null
+                                    android.database.Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i).toString()
+                                    android.database.Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i).toString()
+                                    android.database.Cursor.FIELD_TYPE_STRING -> cursor.getString(i)
+                                    else -> null // Safely skip BLOB columns
+                                }
                             }
                             rows.add(map)
                         }

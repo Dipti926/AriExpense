@@ -70,26 +70,26 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.1.0 — Clean Blank Start & Cashew CSV / SQL Backup Importer
+          ## AriExpense v1.2.0 — Cashew CSV & SQL/SQLite Import Fix
 
-          ### Changelog
-          - **Clean Blank First-Launch State:** Removed all pre-seeded sample accounts, transactions, balances, budgets, 6-month wealth snapshots, and hardcoded user name. AriExpense now opens completely blank like a freshly installed app (`₹0`, zero accounts, zero transactions, zero budgets, zero wealth entries).
-          - **Custom Wealth Entries:** Added a `+ Add` button on the **Wealth & Balance** tab with quick Indian asset/liability templates (`Savings & Cash`, `FD / RD`, `Stocks`, `Equity Mutual Funds`, `PPF / EPF / NPS`, `Gold / Real Estate`, `Credit Card Bill`, `Loan / EMI`) or custom items.
-          - **Smart Local Backup Import (`.json`, `.csv`, `.sql`):**
-            - Import & restore **AriExpense `.json`** backups.
-            - Import **Cashew `.csv`** exports (plus AriExpense and generic budgeting app CSV formats with flexible header matching and RFC 4180 quote handling).
-            - Import **Cashew `.sql` / SQLite binary backups** (read-only via Android `SQLiteDatabase` when `SQLite format 3` magic header is detected) AND **plain-text `.sql` dump scripts** (`INSERT INTO wallets/categories/transactions/budgets VALUES (...)`).
-            - Added quick **"Import Backup / CSV / SQL"** shortcut directly in the empty Transactions state and updated the **More → Local Backup & Import** section.
-          - **Local Export:** Export full AriExpense `.json` backups and portable `.csv` transaction ledgers anytime offline.
-          - **Database Migration:** Bumped Room database schema version to `2` for clean fresh-install state.
-          - **Unit Tests:** Added `ExternalDataParsersTest` covering Cashew `.csv` and `.sql` dump parsing alongside `CurrencyFormatterTest`.
-          - **Universal 32-bit + 64-bit APK:** Single installable APK supporting `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64` (`minSdk 26`, `targetSdk 35`, `versionCode 2`, `versionName 1.1.0`).
+          ### Bug Fixes
+          - **Fixed Cashew `.csv` & `.sql` Import Failure:** Resolved a bug in `MainActivity` where the file picker (`OpenDocument`) was still routing selected files to the JSON-only importer (`importJsonBackup`), causing errors like `Unexpected JSON token ... SQLite format 3` and `Unexpected JSON token ... account,amount,amount unpaid`. It now routes all files through the smart `BackupImporter` (`importBackupUri`) supporting:
+            - **Cashew SQLite binary `.sql` / `.db` / `.sqlite`** backups (detects `SQLite format 3` header and reads `wallets`, `categories`, `transactions`, `budgets` read-only via Android `SQLiteDatabase`).
+            - **Cashew & generic `.csv`** exports (including the `account,amount,amount unpaid,...` header format).
+            - **Plain-text `.sql` dump scripts** (`INSERT INTO ... VALUES (...)`).
+            - **AriExpense `.json`** backup snapshots.
+          - **Safe SQLite BLOB Handling:** Added explicit `Cursor.getType(i)` checks in `BackupImporter` so integer, float, string, null, and binary BLOB columns in Cashew SQLite databases are read without crashing.
+          - **UI Polish:** Prevented the `Transactions` bottom navigation label from truncating to `Transacti` on narrower screens.
+
+          ### Testing & Compatibility
+          - Added regression test `parseCsvToSnapshot_handlesCashewAmountUnpaidHeader` in `ExternalDataParsersTest`.
+          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 3`, `versionName 1.2.0`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} — Blank Start & CSV/SQL Importer" \
+              --title "AriExpense ${TAG} — Cashew CSV & SQL Import Fix" \
               --notes-file release_notes.md \
               --latest
           fi

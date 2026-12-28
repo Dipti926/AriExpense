@@ -55,4 +55,19 @@ class ExternalDataParsersTest {
         assertEquals(1, summary.budgetsImported)
         assertEquals(14750.0, snapshot.accounts.first().currentBalance, 0.01)
     }
+
+    @Test
+    fun parseCsvToSnapshot_handlesCashewAmountUnpaidHeader() {
+        val csv = """
+            account,amount,amount unpaid,currency,title,note,date,income,type,category name,subcategory name,color,icon,emoji
+            Bank,-1500,0,INR,Electricity Bill,Monthly bill,2026-12-28 10:00:00.000,false,,Housing & Bills,,#9AC5F4,home,
+            Bank,50000,0,INR,Salary,Dec Payroll,2026-12-01 09:00:00.000,true,,Salary,,#A7D8A4,payments,
+        """.trimIndent()
+
+        val (snapshot, summary) = ExternalDataParsers.parseCsvToSnapshot(csv, now = 3000L)
+        assertEquals("Cashew CSV", summary.sourceFormat)
+        assertEquals(2, summary.transactionsImported)
+        assertEquals(1, summary.accountsImported)
+        assertEquals(48500.0, snapshot.accounts.first().currentBalance, 0.01)
+    }
 }
