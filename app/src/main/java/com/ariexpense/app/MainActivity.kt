@@ -50,6 +50,8 @@ import com.ariexpense.app.util.DateUtils
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var mainViewModel: MainViewModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -57,12 +59,18 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val vm: MainViewModel = viewModel(factory = MainViewModel.Factory(appContainer))
+            mainViewModel = vm
             val uiState by vm.uiState.collectAsStateWithLifecycle()
 
             AriExpenseTheme(themeStyle = uiState.preferences.themeStyle) {
                 AriExpenseRoot(viewModel = vm)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mainViewModel?.refreshActiveMonth()
     }
 }
 

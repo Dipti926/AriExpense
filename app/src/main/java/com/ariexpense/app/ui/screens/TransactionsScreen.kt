@@ -303,6 +303,7 @@ fun TransactionsScreen(
                                 val (prefix, amountColor) = when (tx.type) {
                                     TransactionType.INCOME.name -> "+" to SageBright
                                     TransactionType.TRANSFER.name -> "↔ " to MaterialTheme.colorScheme.secondary
+                                    TransactionType.SAVINGS.name -> "★ " to Color(0xFF7CD4C8)
                                     else -> "-" to MaterialTheme.colorScheme.onSurface
                                 }
                                 Text(

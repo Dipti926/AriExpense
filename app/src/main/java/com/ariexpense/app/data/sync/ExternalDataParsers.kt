@@ -7,12 +7,17 @@ import com.ariexpense.app.data.model.SyncBudgetDto
 import com.ariexpense.app.data.model.SyncCategoryDto
 import com.ariexpense.app.data.model.SyncTransactionDto
 import com.ariexpense.app.data.model.TransactionType
+import com.ariexpense.app.data.model.isNonExpenseCategory
+import com.ariexpense.app.data.model.normalizeCategoryName
 import com.ariexpense.app.util.DateUtils
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.time.temporal.ChronoField
 import java.util.Locale
 import kotlin.math.abs
 
@@ -95,8 +100,12 @@ object ExternalDataParsers {
             val rawType = typeIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim()?.lowercase(Locale.ENGLISH) }.orEmpty()
             val rawIncome = incomeIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim()?.lowercase(Locale.ENGLISH) }.orEmpty()
 
-            val txType = when {
-                rawType == "transfer" || rawType.contains("transfer") -> TransactionType.TRANSFER
+            val catNameRaw = categoryIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
+            val subCatRaw = subcategoryIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
+
+            val baseTxType = when {
+                rawType.contains("saving") || catNameRaw.trim().equals("savings", true) || catNameRaw.trim().equals("saving", true) -> TransactionType.SAVINGS
+                rawType == "transfer" || rawType.contains("transfer") || rawType.contains("balance correction") -> TransactionType.TRANSFER
                 rawIncome in setOf("true", "1", "yes", "income") -> TransactionType.INCOME
                 rawType == "income" || rawType == "credit" || rawType == "deposit" -> TransactionType.INCOME
                 rawIncome in setOf("false", "0", "no") -> TransactionType.EXPENSE
@@ -104,13 +113,24 @@ object ExternalDataParsers {
                 rawAmount > 0 && rawType.isEmpty() && rawIncome.isEmpty() -> TransactionType.INCOME
                 else -> TransactionType.EXPENSE
             }
+            val txType = if (baseTxType == TransactionType.EXPENSE && isNonExpenseCategory(catNameRaw)) {
+                val lowerCat = normalizeCategoryName(catNameRaw)
+                when {
+                    lowerCat.contains("saving") -> TransactionType.SAVINGS
+                    lowerCat.contains("transfer") || lowerCat.contains("balance correction") -> TransactionType.TRANSFER
+                    lowerCat.contains("income") || lowerCat.contains("salary") -> TransactionType.INCOME
+                    else -> TransactionType.EXPENSE
+                }
+            } else {
+                baseTxType
+            }
 
             val accountName = accountIdx.takeIf { it >= 0 }
                 ?.let { row.getOrNull(it)?.trim() }
                 ?.takeIf { it.isNotBlank() }
                 ?: "Imported Account"
 
-            val account = accountsByName.getOrPut(accountName.lowercase(Locale.ENGLISH)) {
+            val account = accountsByName.getOrPut(normalizeCategoryName(accountName)) {
                 val id = slugId("acc_imp", accountName)
                 SyncAccountDto(
                     id = id,
@@ -125,12 +145,11 @@ object ExternalDataParsers {
                 )
             }
 
-            val catNameRaw = categoryIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
-            val subCatRaw = subcategoryIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
             val categoryName = when {
-                catNameRaw.isNotBlank() -> catNameRaw
+                catNameRaw.isNotBlank() -> catNameRaw.replace(Regex("\\s+"), " ").trim()
                 txType == TransactionType.INCOME -> "Salary & Income"
                 txType == TransactionType.TRANSFER -> "Transfer"
+                txType == TransactionType.SAVINGS -> "Savings"
                 else -> "Uncategorized"
             }
 
@@ -138,7 +157,8 @@ object ExternalDataParsers {
                 ?.let { parseColorHex(row.getOrNull(it)) }
                 ?: colorForIndex(categoriesByName.size)
 
-            val category = categoriesByName.getOrPut(categoryName.lowercase(Locale.ENGLISH)) {
+            val normCatKey = normalizeCategoryName(categoryName)
+            val category = categoriesByName.getOrPut(normCatKey) {
                 val id = matchStandardCategoryId(categoryName, txType) ?: slugId("cat_imp", categoryName)
                 SyncCategoryDto(
                     id = id,
@@ -158,7 +178,8 @@ object ExternalDataParsers {
             val title = rawTitle.ifBlank { if (subCatRaw.isNotBlank()) subCatRaw else categoryName }
 
             val rawDate = dateIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
-            val timestamp = parseFlexibleDate(rawDate) ?: now
+            // Preserve original transaction date; never stamp unparsed historical rows with `now`.
+            val timestamp = parseFlexibleDate(rawDate) ?: continue
 
             val txId = "tx_csv_${stableHash("$timestamp|$title|$absAmount|$accountName|$i")}"
             transactions.add(
@@ -180,6 +201,7 @@ object ExternalDataParsers {
                 TransactionType.INCOME -> absAmount
                 TransactionType.EXPENSE -> -absAmount
                 TransactionType.TRANSFER -> -absAmount
+                TransactionType.SAVINGS -> -absAmount
             }
             accountBalances[account.id] = (accountBalances[account.id] ?: 0.0) + delta
         }
@@ -264,23 +286,37 @@ object ExternalDataParsers {
         }
 
         val categoriesByPk = linkedMapOf<String, SyncCategoryDto>()
+        val canonicalCategoriesByNormName = linkedMapOf<String, SyncCategoryDto>()
         categoryRows.forEachIndexed { idx, row ->
             val pk = row.pick("category_pk", "id", "pk") ?: "c_$idx"
-            val name = row.pick("name", "title", "category_name")?.takeIf { it.isNotBlank() } ?: "Category ${idx + 1}"
+            val name = row.pick("name", "title", "category_name")
+                ?.replace(Regex("\\s+"), " ")
+                ?.trim()
+                ?.takeIf { it.isNotBlank() } ?: "Category ${idx + 1}"
+            val normName = normalizeCategoryName(name)
             val isIncome = row.pick("income", "is_income")?.toBoolFlexible() ?: false
             val color = parseColorHex(row.pick("colour", "color")) ?: colorForIndex(idx)
-            val stdId = matchStandardCategoryId(name, if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE)
-            val id = stdId ?: slugId("cat_sql", pk)
-            categoriesByPk[pk] = SyncCategoryDto(
-                id = id,
-                name = name,
-                iconKey = guessCategoryIcon(name, if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE),
-                colorHex = color,
-                isIncome = isIncome,
-                defaultBudget = 0.0,
-                sortOrder = 20 + idx,
-                updatedAt = now
-            )
+            val guessedType = when {
+                isIncome -> TransactionType.INCOME
+                normName == "savings" || normName == "saving" -> TransactionType.SAVINGS
+                normName == "transfer" || normName == "transfers" -> TransactionType.TRANSFER
+                else -> TransactionType.EXPENSE
+            }
+            val canonical = canonicalCategoriesByNormName.getOrPut(normName) {
+                val stdId = matchStandardCategoryId(name, guessedType)
+                val id = stdId ?: slugId("cat_sql", normName)
+                SyncCategoryDto(
+                    id = id,
+                    name = name,
+                    iconKey = guessCategoryIcon(name, guessedType),
+                    colorHex = color,
+                    isIncome = isIncome,
+                    defaultBudget = 0.0,
+                    sortOrder = 20 + canonicalCategoriesByNormName.size,
+                    updatedAt = now
+                )
+            }
+            categoriesByPk[pk] = canonical
         }
 
         val extraAccounts = linkedMapOf<String, SyncAccountDto>()
@@ -293,16 +329,6 @@ object ExternalDataParsers {
             val rawAmt = rawAmtStr.replace(",", "").toDoubleOrNull() ?: return@forEachIndexed
             val absAmt = abs(rawAmt)
             if (absAmt <= 0.0) return@forEachIndexed
-
-            val incomeFlag = row.pick("income", "is_income")?.toBoolFlexible()
-            val rawType = row.pick("type", "tx_type")?.lowercase(Locale.ENGLISH).orEmpty()
-            val txType = when {
-                rawType.contains("transfer") -> TransactionType.TRANSFER
-                incomeFlag == true || rawType == "income" -> TransactionType.INCOME
-                incomeFlag == false || rawType == "expense" -> TransactionType.EXPENSE
-                rawAmt > 0 -> TransactionType.INCOME
-                else -> TransactionType.EXPENSE
-            }
 
             val walletFk = row.pick("wallet_fk", "account_id", "account", "wallet") ?: "default"
             val account = accountsByPk[walletFk] ?: extraAccounts.getOrPut(walletFk) {
@@ -320,31 +346,61 @@ object ExternalDataParsers {
                 )
             }
 
+            val incomeFlag = row.pick("income", "is_income")?.toBoolFlexible()
+            val rawType = row.pick("type", "tx_type")?.lowercase(Locale.ENGLISH).orEmpty()
             val catFk = row.pick("category_fk", "category_id", "category") ?: "other"
-            val category = categoriesByPk[catFk] ?: extraCategories.getOrPut(catFk) {
+            val knownCat = categoriesByPk[catFk]
+            val resolvedCatName = knownCat?.name ?: catFk
+
+            val baseTxType = when {
+                rawType.contains("saving") -> TransactionType.SAVINGS
+                rawType.contains("transfer") || rawType.contains("balance correction") -> TransactionType.TRANSFER
+                incomeFlag == true || rawType == "income" -> TransactionType.INCOME
+                incomeFlag == false || rawType == "expense" -> TransactionType.EXPENSE
+                rawAmt > 0 -> TransactionType.INCOME
+                else -> TransactionType.EXPENSE
+            }
+            val txType = if (baseTxType == TransactionType.EXPENSE && isNonExpenseCategory(resolvedCatName, knownCat?.isIncome ?: false, knownCat?.id.orEmpty())) {
+                val norm = normalizeCategoryName(resolvedCatName)
+                when {
+                    norm.contains("saving") -> TransactionType.SAVINGS
+                    norm.contains("transfer") || norm.contains("balance correction") -> TransactionType.TRANSFER
+                    norm.contains("income") || norm.contains("salary") -> TransactionType.INCOME
+                    else -> TransactionType.EXPENSE
+                }
+            } else {
+                baseTxType
+            }
+
+            val category = knownCat ?: run {
                 val cName = when {
-                    catFk != "other" -> catFk
+                    catFk != "other" -> catFk.replace(Regex("\\s+"), " ").trim()
                     txType == TransactionType.INCOME -> "Salary & Income"
                     txType == TransactionType.TRANSFER -> "Transfer"
+                    txType == TransactionType.SAVINGS -> "Savings"
                     else -> "Uncategorized"
                 }
-                SyncCategoryDto(
-                    id = matchStandardCategoryId(cName, txType) ?: slugId("cat_sql", catFk),
-                    name = cName,
-                    iconKey = guessCategoryIcon(cName, txType),
-                    colorHex = colorForIndex(categoriesByPk.size + extraCategories.size),
-                    isIncome = txType == TransactionType.INCOME,
-                    defaultBudget = 0.0,
-                    sortOrder = 50 + extraCategories.size,
-                    updatedAt = now
-                )
+                val normC = normalizeCategoryName(cName)
+                canonicalCategoriesByNormName[normC] ?: extraCategories.getOrPut(normC) {
+                    SyncCategoryDto(
+                        id = matchStandardCategoryId(cName, txType) ?: slugId("cat_sql", normC),
+                        name = cName,
+                        iconKey = guessCategoryIcon(cName, txType),
+                        colorHex = colorForIndex(canonicalCategoriesByNormName.size + extraCategories.size),
+                        isIncome = txType == TransactionType.INCOME,
+                        defaultBudget = 0.0,
+                        sortOrder = 50 + extraCategories.size,
+                        updatedAt = now
+                    )
+                }
             }
 
             val pk = row.pick("transaction_pk", "id", "pk") ?: "sql_$idx"
             val name = row.pick("name", "title", "description")?.takeIf { it.isNotBlank() } ?: category.name
             val note = row.pick("note", "notes", "comment").orEmpty()
             val rawDate = row.pick("date_created", "date", "timestamp", "created_at").orEmpty()
-            val timestamp = parseFlexibleDate(rawDate) ?: now
+            // Preserve original transaction date; never default unparsed historical rows to `now`.
+            val timestamp = parseFlexibleDate(rawDate) ?: return@forEachIndexed
 
             transactions.add(
                 SyncTransactionDto(
@@ -365,6 +421,7 @@ object ExternalDataParsers {
                 TransactionType.INCOME -> absAmt
                 TransactionType.EXPENSE -> -absAmt
                 TransactionType.TRANSFER -> -absAmt
+                TransactionType.SAVINGS -> -absAmt
             }
             balanceByAccountId[account.id] = (balanceByAccountId[account.id] ?: 0.0) + delta
         }
@@ -392,7 +449,9 @@ object ExternalDataParsers {
         val allAccounts = (accountsByPk.values + extraAccounts.values).map { acc ->
             acc.copy(currentBalance = balanceByAccountId[acc.id] ?: acc.currentBalance)
         }
-        val allCategories = (categoriesByPk.values + extraCategories.values).toList()
+        val allCategories = (canonicalCategoriesByNormName.values + extraCategories.values)
+            .distinctBy { it.id }
+            .distinctBy { normalizeCategoryName(it.name) }
 
         val snapshot = CloudSyncSnapshot(
             schemaVersion = 1,
@@ -551,35 +610,83 @@ object ExternalDataParsers {
         return rows
     }
 
-    private fun parseFlexibleDate(raw: String): Long? {
-        if (raw.isBlank()) return null
-        // Unix epoch seconds or milliseconds
-        raw.toLongOrNull()?.let { num ->
-            return if (num < 10_000_000_000L) num * 1000L else num
+    internal fun parseFlexibleDate(raw: String, zoneId: ZoneId = ZoneId.systemDefault()): Long? {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return null
+
+        // 1. Unix epoch integer seconds or milliseconds
+        trimmed.toLongOrNull()?.let { num ->
+            return if (abs(num) < 10_000_000_000L) num * 1000L else num
         }
-        // Try ISO Instant / OffsetDateTime
-        runCatching { return Instant.parse(raw).toEpochMilli() }
-        val normalized = raw.replace('T', ' ').substringBefore('Z').substringBefore('+')
+
+        // 2. Unix epoch float or scientific notation (e.g. "1734700000.0" or "1.7347E9")
+        trimmed.toDoubleOrNull()?.let { num ->
+            if (num > 1_000_000_000.0 && num < 100_000_000_000_000.0) {
+                return if (num < 10_000_000_000.0) (num * 1000.0).toLong() else num.toLong()
+            }
+        }
+
+        // 3. ISO-8601 Instant / OffsetDateTime (handles Z, +05:30, -05:00)
+        runCatching { return Instant.parse(trimmed).toEpochMilli() }
+        runCatching { return OffsetDateTime.parse(trimmed).toInstant().toEpochMilli() }
+        if (trimmed.contains(' ') && (trimmed.contains('+') || trimmed.endsWith("Z"))) {
+            runCatching { return OffsetDateTime.parse(trimmed.replaceFirst(' ', 'T')).toInstant().toEpochMilli() }
+        }
+
+        // 4. LocalDateTime with variable fractional seconds (1 to 9 digits)
+        val normalized = trimmed
+            .replace('T', ' ')
+            .substringBefore('Z')
+            .substringBefore('+')
+            .replace(Regex("\\s+-\\d{2}:?\\d{2}$"), "")
+            .trim()
+
+        val isoFractionFormatter = DateTimeFormatterBuilder()
+            .appendPattern("yyyy-MM-dd HH:mm:ss")
+            .optionalStart()
+            .appendFraction(ChronoField.NANO_OF_SECOND, 1, 9, true)
+            .optionalEnd()
+            .toFormatter(Locale.ENGLISH)
+        runCatching {
+            return LocalDateTime.parse(normalized, isoFractionFormatter).atZone(zoneId).toInstant().toEpochMilli()
+        }
+
         val dateTimePatterns = listOf(
-            "yyyy-MM-dd HH:mm:ss.SSSSSS",
-            "yyyy-MM-dd HH:mm:ss.SSS",
-            "yyyy-MM-dd HH:mm:ss",
             "yyyy-MM-dd HH:mm",
+            "yyyy/MM/dd HH:mm:ss",
+            "yyyy/MM/dd HH:mm",
             "dd/MM/yyyy HH:mm:ss",
+            "dd/MM/yyyy HH:mm",
             "dd-MM-yyyy HH:mm:ss",
-            "MM/dd/yyyy HH:mm:ss"
+            "dd-MM-yyyy HH:mm",
+            "MM/dd/yyyy HH:mm:ss",
+            "MM/dd/yyyy HH:mm",
+            "d MMM yyyy, h:mm a",
+            "MMM d, yyyy h:mm a"
         )
         for (p in dateTimePatterns) {
             runCatching {
-                val ldt = LocalDateTime.parse(normalized.trim(), DateTimeFormatter.ofPattern(p, Locale.ENGLISH))
-                return ldt.atZone(zone).toInstant().toEpochMilli()
+                val ldt = LocalDateTime.parse(normalized, DateTimeFormatter.ofPattern(p, Locale.ENGLISH))
+                return ldt.atZone(zoneId).toInstant().toEpochMilli()
             }
         }
-        val datePatterns = listOf("yyyy-MM-dd", "dd/MM/yyyy", "dd-MM-yyyy", "MM/dd/yyyy", "d MMM yyyy")
+
+        // 5. Date-only formats
+        val dateOnly = normalized.substringBefore(' ').trim()
+        val datePatterns = listOf(
+            "yyyy-MM-dd",
+            "yyyy/MM/dd",
+            "dd/MM/yyyy",
+            "dd-MM-yyyy",
+            "MM/dd/yyyy",
+            "d MMM yyyy",
+            "MMM d, yyyy"
+        )
         for (p in datePatterns) {
+            val candidate = if (p.contains(' ')) normalized else dateOnly
             runCatching {
-                val ld = LocalDate.parse(normalized.trim().substringBefore(' '), DateTimeFormatter.ofPattern(p, Locale.ENGLISH))
-                return ld.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+                val ld = LocalDate.parse(candidate, DateTimeFormatter.ofPattern(p, Locale.ENGLISH))
+                return ld.atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
             }
         }
         return null
@@ -600,12 +707,14 @@ object ExternalDataParsers {
 
     private fun matchStandardCategoryId(name: String, type: TransactionType): String? {
         if (type == TransactionType.TRANSFER) return "cat_transfer"
-        val n = name.lowercase(Locale.ENGLISH)
+        if (type == TransactionType.SAVINGS) return "cat_savings"
+        val n = normalizeCategoryName(name)
         return when {
+            n == "savings" || n == "saving" || n.startsWith("savings ") -> "cat_savings"
             n.contains("food") || n.contains("dining") || n.contains("restaurant") || n.contains("coffee") -> "cat_food"
             n.contains("grocer") || n.contains("supermarket") -> "cat_groceries"
             n.contains("hous") || n.contains("rent") || n.contains("bill") || n.contains("utilit") -> "cat_housing"
-            n.contains("transport") || n.contains("fuel") || n.contains("petrol") || n.contains("travel") || n.contains("cab") -> "cat_transport"
+            n.contains("transport") || n.contains("transit") || n.contains("fuel") || n.contains("petrol") || n.contains("travel") || n.contains("cab") -> "cat_transport"
             n.contains("shop") || n.contains("cloth") || n.contains("amazon") -> "cat_shopping"
             n.contains("entertain") || n.contains("movie") || n.contains("subscri") -> "cat_entertainment"
             n.contains("health") || n.contains("medic") || n.contains("insur") || n.contains("pharma") -> "cat_health"
@@ -626,6 +735,7 @@ object ExternalDataParsers {
             "cat_health" -> "medical_services"
             "cat_salary" -> "payments"
             "cat_transfer" -> "swap_horiz"
+            "cat_savings" -> "savings"
             else -> if (type == TransactionType.INCOME) "payments" else "shopping_bag"
         }
     }

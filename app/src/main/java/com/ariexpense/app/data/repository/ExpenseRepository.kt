@@ -82,6 +82,7 @@ class ExpenseRepository(
                     TransactionType.EXPENSE -> "Expense"
                     TransactionType.INCOME -> "Income"
                     TransactionType.TRANSFER -> "Transfer"
+                    TransactionType.SAVINGS -> "Savings"
                 }
             },
             amount = amount,
@@ -147,7 +148,7 @@ class ExpenseRepository(
         val source = accountDao.getById(tx.accountId)
         val type = runCatching { TransactionType.valueOf(tx.type) }.getOrDefault(TransactionType.EXPENSE)
         when (type) {
-            TransactionType.EXPENSE -> {
+            TransactionType.EXPENSE, TransactionType.SAVINGS -> {
                 if (source != null) {
                     accountDao.updateBalance(source.id, source.currentBalance - (tx.amount * multiplier), now)
                 }

@@ -43,7 +43,7 @@ jobs:
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build universal release APK (32-bit + 64-bit)
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew clean assembleRelease --stacktrace
         env:
           ARIEXPENSE_WEB_CLIENT_ID: ${{ secrets.ARIEXPENSE_WEB_CLIENT_ID || '' }}
           RELEASE_KEYSTORE_PASSWORD: android
@@ -53,7 +53,7 @@ jobs:
       - name: Prepare universal APK artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.0.0}-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.1}-universal.apk
           ls -lh dist/
 
       - name: Upload APK artifact
@@ -70,26 +70,30 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.2.0 — Cashew CSV & SQL/SQLite Import Fix
+          ## AriExpense v1.2.1 — Monthly Budget Filtering, Cashew Dates, Dedup & Savings Exclusion
 
           ### Bug Fixes
-          - **Fixed Cashew `.csv` & `.sql` Import Failure:** Resolved a bug in `MainActivity` where the file picker (`OpenDocument`) was still routing selected files to the JSON-only importer (`importJsonBackup`), causing errors like `Unexpected JSON token ... SQLite format 3` and `Unexpected JSON token ... account,amount,amount unpaid`. It now routes all files through the smart `BackupImporter` (`importBackupUri`) supporting:
-            - **Cashew SQLite binary `.sql` / `.db` / `.sqlite`** backups (detects `SQLite format 3` header and reads `wallets`, `categories`, `transactions`, `budgets` read-only via Android `SQLiteDatabase`).
-            - **Cashew & generic `.csv`** exports (including the `account,amount,amount unpaid,...` header format).
-            - **Plain-text `.sql` dump scripts** (`INSERT INTO ... VALUES (...)`).
-            - **AriExpense `.json`** backup snapshots.
-          - **Safe SQLite BLOB Handling:** Added explicit `Cursor.getType(i)` checks in `BackupImporter` so integer, float, string, null, and binary BLOB columns in Cashew SQLite databases are read without crashing.
-          - **UI Polish:** Prevented the `Transactions` bottom navigation label from truncating to `Transacti` on narrower screens.
+          - **Strict Current-Month Filtering (`[startOfMonth, endOfMonthExclusive)`):**
+            - All budget targets, monthly spent totals, and Expense Breakdown donut charts now filter strictly to the active calendar month window in the device's local timezone (e.g., `Asia/Kolkata`).
+            - Added `MainViewModel.refreshActiveMonth()` (invoked on `MainActivity.onResume()`) so when the calendar rolls over to the 1st of the next month (e.g., Jan 1, 2027), monthly budget/expense totals automatically reset to `₹0` while preserving previous months in history.
+          - **Fixed Cashew Backup Date Parsing:**
+            - Upgraded `ExternalDataParsers.parseFlexibleDate()` to handle Unix int seconds/millis, float/scientific epoch strings (`1734700000.0`), ISO-8601 `OffsetDateTime` (`+05:30`, `-05:00`, `Z`), variable fractional seconds (1–9 digits), and common date/datetime formats.
+            - Removed the fallback that stamped unparsed historical rows with `System.currentTimeMillis()`, preventing past transactions from polluting the current month.
+          - **Deduplicated Categories (`Transit` Fix):**
+            - Normalized and deduplicated category names (`trim` + collapse whitespace + case-insensitive) during Cashew SQL/CSV import, `CloudSyncManager` merge, and `computeMonthlyBudgetAggregation()`.
+            - Added non-destructive startup DB deduplication (`SeedData.deduplicateExistingCategories`) to merge previously imported duplicate categories in place while keeping all transactions and budgets intact.
+          - **Excluded Non-Expense Categories (`Savings`, `Income`, `Transfer`):**
+            - Added `TransactionType.SAVINGS` and shared `isNonExpenseCategory()` helper so `INCOME`, `TRANSFER`, and `SAVINGS` entries are excluded from monthly budget spent totals and the Expense Breakdown donut chart.
 
           ### Testing & Compatibility
-          - Added regression test `parseCsvToSnapshot_handlesCashewAmountUnpaidHeader` in `ExternalDataParsersTest`.
-          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 3`, `versionName 1.2.0`).
+          - Added `MonthlyBudgetAggregationTest` verifying `Asia/Kolkata` month boundary filtering, Jan 2027 rollover, `Transit` deduplication, `Savings`/`Income`/`Transfer` exclusion, and Cashew date parsing.
+          - Clean universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 4`, `versionName 1.2.1`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} — Cashew CSV & SQL Import Fix" \
+              --title "AriExpense ${TAG} — Monthly Filter, Cashew Dates & Dedup Fix" \
               --notes-file release_notes.md \
               --latest
           fi

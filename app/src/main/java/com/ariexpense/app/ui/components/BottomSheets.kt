@@ -185,6 +185,7 @@ fun AddEditTransactionSheet(
                         TransactionType.EXPENSE -> CoralPrimary
                         TransactionType.INCOME -> SagePrimary
                         TransactionType.TRANSFER -> MaterialTheme.colorScheme.secondary
+                        TransactionType.SAVINGS -> Color(0xFF7CD4C8)
                     }
                     Box(
                         modifier = Modifier

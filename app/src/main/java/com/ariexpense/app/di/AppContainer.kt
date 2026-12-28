@@ -55,5 +55,6 @@ class AppContainer(private val appContext: Context) {
 
     suspend fun ensureSeeded() {
         SeedData.seedIfEmpty(database)
+        SeedData.deduplicateExistingCategories(database)
     }
 }

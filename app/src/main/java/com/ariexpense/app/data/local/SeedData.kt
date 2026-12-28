@@ -53,6 +53,51 @@ object SeedData {
     }
 
     /**
+     * Non-destructive startup cleanup that merges duplicate category rows sharing
+     * the same normalized name (e.g. duplicate "Transit" rows imported from Cashew).
+     */
+    suspend fun deduplicateExistingCategories(db: AriExpenseDatabase) {
+        val allCats = db.categoryDao().getAllIncludingDeleted().filterNot { it.isDeleted }
+        if (allCats.size <= 1) return
+
+        val groups = allCats.groupBy { com.ariexpense.app.data.model.normalizeCategoryName(it.name) }
+        val remap = mutableMapOf<String, String>()
+        val catsToUpdate = mutableListOf<CategoryEntity>()
+        val now = System.currentTimeMillis()
+
+        groups.values.filter { it.size > 1 }.forEach { dupes ->
+            val sorted = dupes.sortedWith(
+                compareBy<CategoryEntity> { if (it.id.startsWith("cat_sql_") || it.id.startsWith("cat_imp_")) 1 else 0 }
+                    .thenBy { it.sortOrder }
+                    .thenBy { it.id }
+            )
+            val canonical = sorted.first()
+            sorted.drop(1).forEach { dup ->
+                remap[dup.id] = canonical.id
+                catsToUpdate.add(dup.copy(isDeleted = true, updatedAt = now))
+            }
+        }
+        if (remap.isEmpty()) return
+
+        val allTxs = db.transactionDao().getAllIncludingDeleted()
+        val txsToUpdate = allTxs.mapNotNull { tx ->
+            val targetId = remap[tx.categoryId] ?: return@mapNotNull null
+            tx.copy(categoryId = targetId, updatedAt = now)
+        }
+        if (txsToUpdate.isNotEmpty()) db.transactionDao().upsertAll(txsToUpdate)
+
+        val allBudgets = db.budgetDao().getAllIncludingDeleted()
+        val budgetsToUpdate = allBudgets.mapNotNull { bud ->
+            val cid = bud.categoryId ?: return@mapNotNull null
+            val targetId = remap[cid] ?: return@mapNotNull null
+            bud.copy(categoryId = targetId, updatedAt = now)
+        }
+        if (budgetsToUpdate.isNotEmpty()) db.budgetDao().upsertAll(budgetsToUpdate)
+
+        db.categoryDao().upsertAll(catsToUpdate)
+    }
+
+    /**
      * Standard Indian wealth bucket suggestions shown ONLY when the user taps
      * "+ Add Asset / Liability" in the Wealth tab. Never auto-inserted.
      */

@@ -265,14 +265,29 @@ class CloudSyncManager(
         if (accountsToUpsert.isNotEmpty()) db.accountDao().upsertAll(accountsToUpsert)
 
         val localCategories = db.categoryDao().getAllIncludingDeleted().associateBy { it.id }
-        val catsToUpsert = remote.categories.filter { dto ->
+        val canonicalIdByNormName = mutableMapOf<String, String>()
+        localCategories.values.filterNot { it.isDeleted }.forEach { cat ->
+            canonicalIdByNormName.putIfAbsent(com.ariexpense.app.data.model.normalizeCategoryName(cat.name), cat.id)
+        }
+        val categoryIdRemap = mutableMapOf<String, String>()
+        val catsToUpsert = mutableListOf<CategoryEntity>()
+        remote.categories.forEach { dto ->
+            val normName = com.ariexpense.app.data.model.normalizeCategoryName(dto.name)
+            val existingCanonicalId = canonicalIdByNormName[normName]
+            if (existingCanonicalId != null && existingCanonicalId != dto.id) {
+                categoryIdRemap[dto.id] = existingCanonicalId
+                return@forEach
+            }
+            canonicalIdByNormName.putIfAbsent(normName, dto.id)
             val local = localCategories[dto.id]
-            local == null || dto.updatedAt > local.updatedAt
-        }.map {
-            CategoryEntity(
-                it.id, it.name, it.iconKey, it.colorHex, it.isIncome,
-                it.defaultBudget, it.sortOrder, it.updatedAt, it.isDeleted
-            )
+            if (local == null || dto.updatedAt > local.updatedAt) {
+                catsToUpsert.add(
+                    CategoryEntity(
+                        dto.id, dto.name.trim(), dto.iconKey, dto.colorHex, dto.isIncome,
+                        dto.defaultBudget, dto.sortOrder, dto.updatedAt, dto.isDeleted
+                    )
+                )
+            }
         }
         if (catsToUpsert.isNotEmpty()) db.categoryDao().upsertAll(catsToUpsert)
 
@@ -281,8 +296,9 @@ class CloudSyncManager(
             val local = localTxs[dto.id]
             local == null || dto.updatedAt > local.updatedAt
         }.map {
+            val mappedCatId = categoryIdRemap[it.categoryId] ?: it.categoryId
             TransactionEntity(
-                it.id, it.title, it.amount, it.type, it.categoryId, it.accountId,
+                it.id, it.title, it.amount, it.type, mappedCatId, it.accountId,
                 it.toAccountId, it.timestamp, it.notes, it.updatedAt, it.isDeleted
             )
         }
@@ -293,7 +309,8 @@ class CloudSyncManager(
             val local = localBudgets[dto.id]
             local == null || dto.updatedAt > local.updatedAt
         }.map {
-            BudgetEntity(it.id, it.monthKey, it.categoryId, it.limitAmount, it.updatedAt, it.isDeleted)
+            val mappedCatId = it.categoryId?.let { cid -> categoryIdRemap[cid] ?: cid }
+            BudgetEntity(it.id, it.monthKey, mappedCatId, it.limitAmount, it.updatedAt, it.isDeleted)
         }
         if (budgetsToUpsert.isNotEmpty()) db.budgetDao().upsertAll(budgetsToUpsert)
 

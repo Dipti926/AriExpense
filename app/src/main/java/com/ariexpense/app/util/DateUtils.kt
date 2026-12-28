@@ -104,17 +104,32 @@ object DateUtils {
         return date.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
     }
 
-    fun startOfMonthMillis(monthKey: String): Long {
+    fun startOfMonthMillis(monthKey: String, zoneId: ZoneId = ZoneId.systemDefault()): Long {
         val ym = parseYearMonth(monthKey)
-        return ym.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        return ym.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
     }
 
-    fun endOfMonthMillis(monthKey: String): Long {
+    /** Exclusive upper bound: start of the first day of the next month. */
+    fun endOfMonthMillisExclusive(monthKey: String, zoneId: ZoneId = ZoneId.systemDefault()): Long {
         val ym = parseYearMonth(monthKey)
-        return ym.atEndOfMonth().atTime(23, 59, 59, 999_000_000).atZone(zone).toInstant().toEpochMilli()
+        return ym.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
+    }
+
+    fun isInMonth(
+        epochMillis: Long,
+        monthKey: String,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Boolean {
+        val start = startOfMonthMillis(monthKey, zoneId)
+        val endExclusive = endOfMonthMillisExclusive(monthKey, zoneId)
+        return epochMillis in start until endExclusive
+    }
+
+    fun endOfMonthMillis(monthKey: String, zoneId: ZoneId = ZoneId.systemDefault()): Long {
+        return endOfMonthMillisExclusive(monthKey, zoneId) - 1L
     }
 
     fun toLocalDate(epochMillis: Long): LocalDate {
-        return Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
+        return Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
     }
 }

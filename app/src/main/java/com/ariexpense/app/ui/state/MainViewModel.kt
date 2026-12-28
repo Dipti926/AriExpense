@@ -18,6 +18,8 @@ import com.ariexpense.app.data.model.SyncState
 import com.ariexpense.app.data.model.TransactionType
 import com.ariexpense.app.data.model.WealthBucketType
 import com.ariexpense.app.data.model.WealthItemWithDelta
+import com.ariexpense.app.data.model.isNonExpenseCategory
+import com.ariexpense.app.data.model.normalizeCategoryName
 import com.ariexpense.app.data.repository.AppPreferences
 import com.ariexpense.app.data.sync.AuthResult
 import com.ariexpense.app.data.sync.CloudSyncOutcome
@@ -35,6 +37,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.ZoneId
 
 data class MainUiState(
     val preferences: AppPreferences = AppPreferences(),
@@ -94,6 +97,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _selectedAccountId = MutableStateFlow<String?>(null)
     private val _selectedWealthMonthKey = MutableStateFlow(DateUtils.currentMonthKey())
+    private val _activeMonthKey = MutableStateFlow(DateUtils.currentMonthKey())
     private val _syncState = MutableStateFlow(SyncState.IDLE)
     private val _syncMessage = MutableStateFlow<String?>(null)
     private val _pendingConsentIntent = MutableStateFlow<Intent?>(null)
@@ -131,52 +135,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val uiState: StateFlow<MainUiState> = combine(
         dataFlow,
         wealthFlow,
-        localControlsFlow
-    ) { (prefs, accounts, categories, txs, budgets), (wealthItems, snapshots), controls ->
-        val currentMonth = DateUtils.currentMonthKey()
-        val lastMonth = DateUtils.shiftMonthKey(currentMonth, -1)
-
-        val currentMonthTxs = txs.filter { DateUtils.monthKeyOf(it.timestamp) == currentMonth }
-        val lastMonthTxs = txs.filter { DateUtils.monthKeyOf(it.timestamp) == lastMonth }
-
-        val currentMonthExpense = currentMonthTxs
-            .filter { it.type == TransactionType.EXPENSE.name }
-            .sumOf { it.amount }
-        val currentMonthIncome = currentMonthTxs
-            .filter { it.type == TransactionType.INCOME.name }
-            .sumOf { it.amount }
-        val lastMonthExpense = lastMonthTxs
-            .filter { it.type == TransactionType.EXPENSE.name }
-            .sumOf { it.amount }
-
-        val monthBudgets = budgets.filter { it.monthKey == currentMonth }
-        val overallBudget = monthBudgets.firstOrNull { it.categoryId == null }?.limitAmount
-            ?: categories.filter { !it.isIncome }.sumOf { it.defaultBudget }.takeIf { it > 0.0 }
-            ?: 55000.0
-
-        val catBudgetMap = monthBudgets
-            .filter { it.categoryId != null }
-            .associateBy({ it.categoryId!! }, { it.limitAmount })
-
-        val categorySummaries = categories
-            .filter { !it.isIncome && it.id != "cat_transfer" }
-            .map { cat ->
-                val spent = currentMonthTxs
-                    .filter { it.type == TransactionType.EXPENSE.name && it.categoryId == cat.id }
-                    .sumOf { it.amount }
-                val lastSpent = lastMonthTxs
-                    .filter { it.type == TransactionType.EXPENSE.name && it.categoryId == cat.id }
-                    .sumOf { it.amount }
-                CategorySpendingSummary(
-                    categoryId = cat.id,
-                    categoryName = cat.name,
-                    iconKey = cat.iconKey,
-                    colorHex = cat.colorHex,
-                    spent = spent,
-                    lastMonthSpent = lastSpent,
-                    budgetLimit = catBudgetMap[cat.id] ?: cat.defaultBudget
-                )
-            }
+        localControlsFlow,
+        _activeMonthKey
+    ) { (prefs, accounts, categories, txs, budgets), (wealthItems, snapshots), controls, currentMonth ->
+        val monthly = computeMonthlyBudgetAggregation(
+            categories = categories,
+            transactions = txs,
+            budgets = budgets,
+            activeMonthKey = currentMonth,
+            zoneId = ZoneId.systemDefault()
+        )
+        val currentMonthExpense = monthly.currentMonthExpense
+        val currentMonthIncome = monthly.currentMonthIncome
+        val lastMonthExpense = monthly.lastMonthExpense
+        val overallBudget = monthly.overallBudgetLimit
+        val categorySummaries = monthly.categorySummaries
 
         val activeAccount = accounts.firstOrNull { it.id == controls.selectedAccountId } ?: accounts.firstOrNull()
         val cashFlowPoints = buildLast30DayBalanceSeries(activeAccount, txs)
@@ -549,6 +522,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun refreshActiveMonth(nowMonthKey: String = DateUtils.currentMonthKey()) {
+        if (_activeMonthKey.value != nowMonthKey) {
+            _activeMonthKey.value = nowMonthKey
+        }
+    }
+
     private data class Tuple5<A, B, C, D, E>(
         val first: A,
         val second: B,
@@ -563,4 +542,89 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             return MainViewModel(container) as T
         }
     }
+}
+
+data class MonthlyBudgetAggregation(
+    val overallBudgetLimit: Double,
+    val currentMonthExpense: Double,
+    val currentMonthIncome: Double,
+    val lastMonthExpense: Double,
+    val categorySummaries: List<CategorySpendingSummary>
+)
+
+/**
+ * Pure, timezone-aware monthly budget & expense aggregator:
+ *  - Filters strictly by half-open interval [startOfMonth, endOfMonthExclusive) in [zoneId].
+ *  - Excludes INCOME, TRANSFER, and SAVINGS transactions/categories from expenses & donut chart.
+ *  - Groups duplicate category rows by normalized name so pills like "Transit" never render twice.
+ */
+fun computeMonthlyBudgetAggregation(
+    categories: List<CategoryEntity>,
+    transactions: List<TransactionEntity>,
+    budgets: List<BudgetEntity>,
+    activeMonthKey: String,
+    zoneId: ZoneId = ZoneId.systemDefault()
+): MonthlyBudgetAggregation {
+    val lastMonthKey = DateUtils.shiftMonthKey(activeMonthKey, -1)
+    val categoryById = categories.associateBy { it.id }
+
+    val currentMonthTxs = transactions.filter { DateUtils.isInMonth(it.timestamp, activeMonthKey, zoneId) }
+    val lastMonthTxs = transactions.filter { DateUtils.isInMonth(it.timestamp, lastMonthKey, zoneId) }
+
+    fun isTrueExpense(tx: TransactionEntity): Boolean {
+        if (tx.type != TransactionType.EXPENSE.name) return false
+        val cat = categoryById[tx.categoryId]
+        return if (cat != null) {
+            !isNonExpenseCategory(cat.name, cat.isIncome, cat.id)
+        } else {
+            tx.categoryId != "cat_transfer" && tx.categoryId != "cat_salary" && tx.categoryId != "cat_savings"
+        }
+    }
+
+    val currentMonthExpense = currentMonthTxs.filter(::isTrueExpense).sumOf { it.amount }
+    val currentMonthIncome = currentMonthTxs.filter { it.type == TransactionType.INCOME.name }.sumOf { it.amount }
+    val lastMonthExpense = lastMonthTxs.filter(::isTrueExpense).sumOf { it.amount }
+
+    val monthBudgets = budgets.filter { it.monthKey == activeMonthKey }
+    val expenseCategories = categories.filter { !isNonExpenseCategory(it.name, it.isIncome, it.id) }
+    val overallBudget = monthBudgets.firstOrNull { it.categoryId == null }?.limitAmount
+        ?: expenseCategories.sumOf { it.defaultBudget }
+
+    val catBudgetMap = monthBudgets
+        .filter { it.categoryId != null }
+        .associateBy({ it.categoryId!! }, { it.limitAmount })
+
+    // Group by normalized category name so duplicate category rows merge into one clean pill
+    val categorySummaries = expenseCategories
+        .groupBy { normalizeCategoryName(it.name) }
+        .values
+        .map { dupGroup ->
+            val primary = dupGroup.first()
+            val groupIds = dupGroup.map { it.id }.toSet()
+            val spent = currentMonthTxs
+                .filter { isTrueExpense(it) && it.categoryId in groupIds }
+                .sumOf { it.amount }
+            val lastSpent = lastMonthTxs
+                .filter { isTrueExpense(it) && it.categoryId in groupIds }
+                .sumOf { it.amount }
+            val limit = dupGroup.maxOfOrNull { catBudgetMap[it.id] ?: it.defaultBudget } ?: 0.0
+            CategorySpendingSummary(
+                categoryId = primary.id,
+                categoryName = primary.name.trim(),
+                iconKey = primary.iconKey,
+                colorHex = primary.colorHex,
+                spent = spent,
+                lastMonthSpent = lastSpent,
+                budgetLimit = limit
+            )
+        }
+        .sortedByDescending { it.spent }
+
+    return MonthlyBudgetAggregation(
+        overallBudgetLimit = overallBudget,
+        currentMonthExpense = currentMonthExpense,
+        currentMonthIncome = currentMonthIncome,
+        lastMonthExpense = lastMonthExpense,
+        categorySummaries = categorySummaries
+    )
 }
