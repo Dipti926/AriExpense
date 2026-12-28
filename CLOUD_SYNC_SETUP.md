@@ -29,18 +29,20 @@ If you disconnect or uninstall AriExpense, your backup file stays safely in your
    - `https://www.googleapis.com/auth/drive.file` *(non-restricted — no Google security assessment required!)*
 4. While in Testing mode, add your Google email address under **Test users**.
 
-## 3. Get Your Keystore SHA-1 Fingerprint
-Run `keytool` against your release (or debug fallback) keystore:
+## 3. Release Keystore SHA-1 Fingerprint
+GitHub Actions builds from `v1.2.2` onward are signed with the permanent `AriExpense` release keystore stored in repository secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`):
+
+- **SHA-1:** `8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`
+- **SHA-256:** `1D:6B:C8:3D:29:78:72:A1:CF:02:12:7F:97:1D:3C:D8:12:4C:51:0B:4C:18:91:83:B7:FE:13:D7:0D:7E:6C:A8`
+
+If building locally with your own keystore, run:
 
 ```bash
 # Release keystore
 keytool -list -v -keystore /path/to/your-release.jks -alias your-alias
-
-# Debug keystore (used by the default releaseFallback signing config)
-keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android
 ```
 
-Copy the **SHA-1** fingerprint value (e.g., `AA:BB:CC:...`).
+Copy the **SHA-1** fingerprint value into Google Cloud Console.
 
 ## 4. Create OAuth 2.0 Client IDs
 Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**:

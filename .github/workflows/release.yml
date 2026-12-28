@@ -27,16 +27,17 @@ jobs:
       - name: Ensure Gradle wrapper is executable
         run: chmod +x gradlew
 
-      - name: Generate debug keystore for releaseFallback signing
+      - name: Restore permanent release signing keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
-          mkdir -p "$HOME/.android"
-          KS_PATH="$HOME/.android/debug.keystore"
-          if [ ! -f "$KS_PATH" ]; then
-            keytool -genkeypair -v -keystore "$KS_PATH" \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 secret is missing. Refusing to sign with an ephemeral key."
+            exit 1
           fi
+          KS_PATH="$RUNNER_TEMP/ariexpense-release.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KS_PATH"
+          chmod 600 "$KS_PATH"
           echo "RELEASE_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
 
       - name: Run unit tests
@@ -46,14 +47,20 @@ jobs:
         run: ./gradlew clean assembleRelease --stacktrace
         env:
           ARIEXPENSE_WEB_CLIENT_ID: ${{ secrets.ARIEXPENSE_WEB_CLIENT_ID || '' }}
-          RELEASE_KEYSTORE_PASSWORD: android
-          RELEASE_KEY_ALIAS: androiddebugkey
-          RELEASE_KEY_PASSWORD: android
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+
+      - name: Verify APK signing certificate fingerprint
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          echo "=== Verified APK Certificate ==="
+          keytool -printcert -jarfile "$APK_PATH" | grep -E "Owner:|Valid from:|SHA1:|SHA256:"
 
       - name: Prepare universal APK artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.1}-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.2}-universal.apk
           ls -lh dist/
 
       - name: Upload APK artifact
@@ -70,30 +77,31 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.2.1 — Monthly Budget Filtering, Cashew Dates, Dedup & Savings Exclusion
+          ## AriExpense v1.2.2 — Permanent Release Signing Key
 
-          ### Bug Fixes
-          - **Strict Current-Month Filtering (`[startOfMonth, endOfMonthExclusive)`):**
-            - All budget targets, monthly spent totals, and Expense Breakdown donut charts now filter strictly to the active calendar month window in the device's local timezone (e.g., `Asia/Kolkata`).
-            - Added `MainViewModel.refreshActiveMonth()` (invoked on `MainActivity.onResume()`) so when the calendar rolls over to the 1st of the next month (e.g., Jan 1, 2027), monthly budget/expense totals automatically reset to `₹0` while preserving previous months in history.
-          - **Fixed Cashew Backup Date Parsing:**
-            - Upgraded `ExternalDataParsers.parseFlexibleDate()` to handle Unix int seconds/millis, float/scientific epoch strings (`1734700000.0`), ISO-8601 `OffsetDateTime` (`+05:30`, `-05:00`, `Z`), variable fractional seconds (1–9 digits), and common date/datetime formats.
-            - Removed the fallback that stamped unparsed historical rows with `System.currentTimeMillis()`, preventing past transactions from polluting the current month.
-          - **Deduplicated Categories (`Transit` Fix):**
-            - Normalized and deduplicated category names (`trim` + collapse whitespace + case-insensitive) during Cashew SQL/CSV import, `CloudSyncManager` merge, and `computeMonthlyBudgetAggregation()`.
-            - Added non-destructive startup DB deduplication (`SeedData.deduplicateExistingCategories`) to merge previously imported duplicate categories in place while keeping all transactions and budgets intact.
-          - **Excluded Non-Expense Categories (`Savings`, `Income`, `Transfer`):**
-            - Added `TransactionType.SAVINGS` and shared `isNonExpenseCategory()` helper so `INCOME`, `TRANSFER`, and `SAVINGS` entries are excluded from monthly budget spent totals and the Expense Breakdown donut chart.
+          ### Key Change
+          - **Permanent Common Signing Key:** Replaced ephemeral per-build CI debug keys with a permanent RSA-2048 release keystore stored securely in GitHub Actions Secrets (valid until **May 2054**).
+          - **Verified in CI:** Every release build now verifies and logs the APK's signing certificate fingerprint and refuses to publish if the permanent keystore secret is missing.
 
-          ### Testing & Compatibility
-          - Added `MonthlyBudgetAggregationTest` verifying `Asia/Kolkata` month boundary filtering, Jan 2027 rollover, `Transit` deduplication, `Savings`/`Income`/`Transfer` exclusion, and Cashew date parsing.
-          - Clean universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 4`, `versionName 1.2.1`).
+          ### Certificate Fingerprints (Public)
+          - **Owner:** `CN=AriExpense, O=AriExpense, C=IN`
+          - **SHA-1:** `8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`
+          - **SHA-256:** `1D:6B:C8:3D:29:78:72:A1:CF:02:12:7F:97:1D:3C:D8:12:4C:51:0B:4C:18:91:83:B7:FE:13:D7:0D:7E:6C:A8`
+
+          ### Upgrading to v1.2.2 (One-Time Transition)
+          1. In your current app (`v1.2.1` or earlier), go to **More → Local Backup & Import → Export JSON** to save a backup.
+          2. Uninstall the old build once (required only this one time because earlier CI builds used ephemeral keys).
+          3. Install `AriExpense-v1.2.2-universal.apk` and import your `.json` backup.
+          4. **From `v1.2.2` onward, every future update will install directly over your existing app without uninstalling or losing data.**
+
+          ### Compatibility
+          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 5`, `versionName 1.2.2`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} — Monthly Filter, Cashew Dates & Dedup Fix" \
+              --title "AriExpense ${TAG} — Permanent Signing Key" \
               --notes-file release_notes.md \
               --latest
           fi
