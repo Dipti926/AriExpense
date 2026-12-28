@@ -485,6 +485,7 @@ object ExternalDataParsers {
             val c = tuple[i]
             if (c == '\'') {
                 if (!inQuote) {
+                    sb.clear()
                     inQuote = true
                     wasQuoted = true
                 } else if (i + 1 < tuple.length && tuple[i + 1] == '\'') {
@@ -499,6 +500,8 @@ object ExternalDataParsers {
                 vals.add(if (!wasQuoted && raw.trim().equals("NULL", ignoreCase = true)) null else if (wasQuoted) raw else raw.trim())
                 sb.clear()
                 wasQuoted = false
+            } else if (!inQuote && wasQuoted && c.isWhitespace()) {
+                // Skip trailing whitespace after closing quote
             } else {
                 sb.append(c)
             }
