@@ -127,7 +127,12 @@ fun AddEditTransactionSheet(
         when (type) {
             TransactionType.INCOME -> categories.filter { it.isIncome }.ifEmpty { categories }
             TransactionType.TRANSFER -> categories.filter { it.id == "cat_transfer" }.ifEmpty { categories }
-            TransactionType.EXPENSE -> categories.filter { !it.isIncome && it.id != "cat_transfer" }.ifEmpty { categories }
+            TransactionType.SAVINGS -> categories.filter {
+                it.id == "cat_savings" || it.name.trim().equals("savings", true) || it.name.trim().equals("saving", true)
+            }.ifEmpty { categories }
+            TransactionType.EXPENSE -> categories.filter {
+                !com.ariexpense.app.data.model.isNonExpenseCategory(it.name, it.isIncome, it.id)
+            }.ifEmpty { categories }
         }
     }
 
