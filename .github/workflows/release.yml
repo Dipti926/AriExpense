@@ -54,8 +54,9 @@ jobs:
       - name: Verify APK signing certificate fingerprint
         run: |
           APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           echo "=== Verified APK Certificate ==="
-          keytool -printcert -jarfile "$APK_PATH" | grep -E "Owner:|Valid from:|SHA1:|SHA256:"
+          "$APKSIGNER" verify --print-certs "$APK_PATH" | grep -E "DN:|SHA-1|SHA-256|Signer"
 
       - name: Prepare universal APK artifact
         run: |
