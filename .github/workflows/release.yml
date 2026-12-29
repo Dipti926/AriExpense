@@ -44,7 +44,13 @@ jobs:
         run: ./gradlew testDebugUnitTest --stacktrace
 
       - name: Build universal release APK (32-bit + 64-bit)
-        run: ./gradlew clean assembleRelease --stacktrace
+        run: |
+          if [ -z "$ARIEXPENSE_WEB_CLIENT_ID" ]; then
+            echo "::warning::ARIEXPENSE_WEB_CLIENT_ID secret is empty; Google Sign-In will show setup warning."
+          else
+            echo "ARIEXPENSE_WEB_CLIENT_ID is configured (length: ${#ARIEXPENSE_WEB_CLIENT_ID})."
+          fi
+          ./gradlew clean assembleRelease --stacktrace
         env:
           ARIEXPENSE_WEB_CLIENT_ID: ${{ secrets.ARIEXPENSE_WEB_CLIENT_ID || '' }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -61,7 +67,7 @@ jobs:
       - name: Prepare universal APK artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.3}-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.4}-universal.apk
           ls -lh dist/
 
       - name: Upload APK artifact
@@ -78,28 +84,25 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.2.3 — WorthFlow JSON Net Worth Backup Import Fix
+          ## AriExpense v1.2.4 — Google Drive Cloud Sync Enabled
 
-          ### Bug Fixes
-          - **Fixed WorthFlow JSON Backup Import Error:** Previously, importing a WorthFlow net-worth JSON backup (e.g., `worthflow-backup-2026-12.json`) failed with `Fields [iconKey, colorHex, isIncome, ...] are required for type SyncCategoryDto`. Added automatic schema detection (`ExternalDataParsers.isWorthFlowJson`) and a dedicated converter (`parseWorthFlowJsonToSnapshot`) in `BackupImporter` that imports:
-            - All WorthFlow **asset & liability categories** into **Wealth Items** (with matched Indian finance icons, bucket labels, and accent colors).
-            - All monthly **net worth snapshots** (`snapshots.<YYYY-MM>.values`) into **Wealth Snapshots** so the **Wealth & Balance** tab, MoM delta badges, Assets vs. Liabilities bar, and 6-month growth chart populate immediately.
-          - **Improved Import Summary Messages:** Extended `ImportSummary` to report imported `wealth items` and `snapshots` counts alongside transactions, accounts, categories, and budgets.
-          - **UI Copy Update:** Mentioned `WorthFlow (.json)` under **More → Local Backup & Import**.
+          ### What's New
+          - **Google Drive Cloud Sync Configured:** Built with the `ARIEXPENSE_WEB_CLIENT_ID` OAuth 2.0 Web Client ID stored securely in GitHub Actions Secrets so **Sign in with Google** via Android Credential Manager (`GetSignInWithGoogleOption`) works immediately out of the box without the unconfigured warning.
+          - **Local Build Support:** `app/build.gradle.kts` now reads `ARIEXPENSE_WEB_CLIENT_ID` from Gradle properties, environment variables, **or** gitignored `local.properties` (blank env vars no longer mask valid values).
+          - **Google Drive REST API v3:** Uses the non-restricted `https://www.googleapis.com/auth/drive.file` scope targeting `My Drive / AriExpense Backups / ariexpense_cloud_sync.json`. No Android client ID is hardcoded in app source.
 
           ### Seamless In-Place Update
-          - Signed with the **same permanent release key** as `v1.2.2` (`SHA-1: 8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`).
-          - **Installs directly over `v1.2.2`** with zero data loss — no need to uninstall!
+          - Signed with the **same permanent release key** (`SHA-1: 8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`).
+          - **Installs directly over `v1.2.2` / `v1.2.3`** with zero data loss.
 
-          ### Testing & Compatibility
-          - Added `parseWorthFlowJsonToSnapshot_importsAssetsLiabilitiesAndMonthlySnapshots` unit test in `ExternalDataParsersTest`.
-          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 6`, `versionName 1.2.3`).
+          ### Compatibility
+          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 7`, `versionName 1.2.4`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} — WorthFlow JSON Import Support" \
+              --title "AriExpense ${TAG} — Google Drive Cloud Sync Enabled" \
               --notes-file release_notes.md \
               --latest
           fi

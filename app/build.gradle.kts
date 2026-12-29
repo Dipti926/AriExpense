@@ -14,8 +14,8 @@ android {
         applicationId = "com.ariexpense.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.2.3"
+        versionCode = 7
+        versionName = "1.2.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -27,10 +27,16 @@ android {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
         }
 
-        // Optional OAuth Web Client ID override via Gradle property or env var.
+        // OAuth Web Client ID loaded from Gradle property, env var, or local.properties.
         // See CLOUD_SYNC_SETUP.md for configuring Google Cloud Console credentials.
+        val localProps = java.util.Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
         val webClientId = (project.findProperty("ARIEXPENSE_WEB_CLIENT_ID") as String?)
-            ?: System.getenv("ARIEXPENSE_WEB_CLIENT_ID")
+            ?.trim()?.takeIf { it.isNotEmpty() }
+            ?: System.getenv("ARIEXPENSE_WEB_CLIENT_ID")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: localProps.getProperty("ARIEXPENSE_WEB_CLIENT_ID")?.trim()?.takeIf { it.isNotEmpty() }
             ?: ""
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$webClientId\"")
     }
