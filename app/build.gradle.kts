@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -29,7 +31,7 @@ android {
 
         // OAuth Web Client ID loaded from Gradle property, env var, or local.properties.
         // See CLOUD_SYNC_SETUP.md for configuring Google Cloud Console credentials.
-        val localProps = java.util.Properties().apply {
+        val localProps = Properties().apply {
             val f = rootProject.file("local.properties")
             if (f.exists()) f.inputStream().use { load(it) }
         }
