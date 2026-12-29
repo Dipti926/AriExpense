@@ -71,6 +71,7 @@ import com.ariexpense.app.ui.navigation.AriExpressiveFab
 import com.ariexpense.app.ui.navigation.SettingsRoutes
 import com.ariexpense.app.ui.screens.BudgetsScreen
 import com.ariexpense.app.ui.screens.HomeScreen
+import com.ariexpense.app.ui.screens.SpendingSummaryScreen
 import com.ariexpense.app.ui.screens.TransactionsScreen
 import com.ariexpense.app.ui.screens.WealthScreen
 import com.ariexpense.app.ui.screens.settings.ExchangeRatesScreen
@@ -508,6 +509,7 @@ private fun AriExpenseRoot(
                                 restoreState = true
                             }
                         },
+                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
                         onEditTransactionClick = { tx ->
                             editingTx = tx
                             showAddTxSheet = true
@@ -528,14 +530,16 @@ private fun AriExpenseRoot(
                             importDocumentLauncher.launch(arrayOf("*/*"))
                         },
                         onQuickLogPinned = viewModel::quickLogPinnedTransaction,
-                        onMarkScheduledPaid = viewModel::markScheduledPaid
+                        onMarkScheduledPaid = viewModel::markScheduledPaid,
+                        onClearDateRangeFilter = viewModel::clearTransactionsDateRangeFilter
                     )
                 }
                 composable(AriDestination.BUDGETS.route) {
                     BudgetsScreen(
                         state = state,
                         onEditOverallBudget = { showOverallBudgetSheet = true },
-                        onEditCategoryBudget = { editingCategoryBudget = it }
+                        onEditCategoryBudget = { editingCategoryBudget = it },
+                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) }
                     )
                 }
                 composable(AriDestination.WEALTH.route) {
@@ -555,6 +559,7 @@ private fun AriExpenseRoot(
                         onOpenLocalization = { navController.navigate(SettingsRoutes.LOCALIZATION) },
                         onOpenImportExport = { navController.navigate(SettingsRoutes.IMPORT_EXPORT) },
                         onOpenGoogleDrive = { navController.navigate(SettingsRoutes.GOOGLE_DRIVE) },
+                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
                         onSignInClick = {
                             onBeforeExternalActivity()
                             viewModel.signInWithGoogle(context)
@@ -696,6 +701,35 @@ private fun AriExpenseRoot(
                         onRestoreClick = viewModel::restoreFromCloud,
                         onAutoSyncChange = viewModel::updateAutoSync,
                         onDisplayNameSave = viewModel::updateDisplayName
+                    )
+                }
+                composable(SettingsRoutes.SUMMARY) {
+                    SpendingSummaryScreen(
+                        state = state,
+                        onBack = { navController.popBackStack() },
+                        onAddTransaction = {
+                            editingTx = null
+                            showAddTxSheet = true
+                        },
+                        onEditTransaction = { tx ->
+                            editingTx = tx
+                            showAddTxSheet = true
+                        },
+                        onSavePeriodConfig = viewModel::setSummaryPeriodConfig,
+                        onSaveClassificationOptions = viewModel::setSummaryClassificationOptions,
+                        onSaveHistoryChartMode = viewModel::setSummaryHistoryChartMode,
+                        onViewAllTransactions = { startMs, endMs, label ->
+                            if (startMs != null && endMs != null && label != null) {
+                                viewModel.setTransactionsDateRangeFilter(startMs, endMs, label)
+                            } else {
+                                viewModel.clearTransactionsDateRangeFilter()
+                            }
+                            navController.navigate(AriDestination.TRANSACTIONS.route) {
+                                popUpTo(AriDestination.HOME.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
                     )
                 }
             }

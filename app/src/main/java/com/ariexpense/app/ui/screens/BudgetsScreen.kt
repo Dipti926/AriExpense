@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,7 @@ import com.ariexpense.app.data.model.CategorySpendingSummary
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.ExpenseDonutChart
 import com.ariexpense.app.ui.components.ExpressiveProgressBar
+import com.ariexpense.app.ui.components.SettingsIconBox
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
@@ -50,6 +53,7 @@ fun BudgetsScreen(
     state: MainUiState,
     onEditOverallBudget: () -> Unit,
     onEditCategoryBudget: (CategorySpendingSummary) -> Unit,
+    onOpenSummary: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val settings = LocalAppSettings.current
@@ -164,6 +168,52 @@ fun BudgetsScreen(
                     )
                     Spacer(Modifier.height(14.dp))
                     ExpenseDonutChart(summaries = state.categorySummaries)
+                }
+            }
+        }
+
+        item(key = "budgets_summary_entry") {
+            Surface(
+                shape = RoundedCornerShape(ExpressiveRadii.Card),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 1.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(ExpressiveRadii.Card))
+                    .clickable {
+                        haptics.tap()
+                        onOpenSummary()
+                    }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsIconBox(
+                        icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.summary_entry_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.summary_entry_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

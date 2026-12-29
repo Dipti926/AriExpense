@@ -70,6 +70,7 @@ fun SettingsHubScreen(
     onOpenLocalization: () -> Unit,
     onOpenImportExport: () -> Unit,
     onOpenGoogleDrive: () -> Unit,
+    onOpenSummary: () -> Unit = {},
     onSignInClick: () -> Unit,
     onSyncNowClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -234,6 +235,19 @@ fun SettingsHubScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // 2b. All Spending Summary Highlight Entry Card
+        item(key = "all_spending_summary_card") {
+            SettingsSectionCard {
+                SettingsNavRow(
+                    icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                    title = stringResource(R.string.summary_entry_title),
+                    subtitle = stringResource(R.string.summary_entry_subtitle),
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    onClick = onOpenSummary
+                )
             }
         }
 

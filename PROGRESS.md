@@ -1,15 +1,34 @@
-# AriExpense — Development Progress (`v1.3.0`)
+# AriExpense — Development Progress (`v1.4.0`)
 
-## Material 3 Expressive Settings System Architecture
+## All Spending Summary & Interactive Analytics (`v1.4.0`)
+- **Entry Points:** Prominent tonal **All Spending Summary** card on **More / Settings** (`SettingsHubScreen.kt`) and **Budgets** (`BudgetsScreen.kt`), plus overflow menu shortcut on **Home** (`HomeScreen.kt`).
+- **Live Reactive Analytics Engine (`SpendingSummaryEngine.kt`):**
+  - Pure, timezone-aware cycle arithmetic supporting `All Time`, `1..12` `day`/`week`/`month`/`year` cycles, custom anchor dates, and reverse-chronological history pagination without month-end drift.
+  - Case-insensitive category deduplication (`normalizeCategoryName`) and live DataStore-backed toggles for including **Savings** and **Transfers** in `Outgoing` totals.
+  - Multi-filter pipeline (real-time search, accounts, deduplicated categories, transaction types, custom date range, quick Expense/Income row filter) with zero hardcoded data or Pro paywalls.
+- **Interactive Charts & Visualizations (`SpendingSummaryCharts.kt`):**
+  - Scrubbable **Balance & Cash Flow** area line chart with dashed gridlines, zero baseline, compact currency Y-axis labels, crosshair, and haptic tooltip readout.
+  - Dual **Outgoing vs. Incoming** pill-shaped stacked category comparison bars with clickable segments.
+  - Thick expressive **Interactive Donut Chart** with collision-separated perimeter `CategoryIconBadge` callouts, center readout, and synchronized category list highlighting/scrolling.
+  - Free **Historical Trend Chart** supporting both **Income vs. Expense Bars** and **Net Total Trend** modes.
+- **Modal Sheets (`SpendingSummarySheets.kt`):**
+  - `SelectPeriodBottomSheet` (`All Time`, `1M`, `3M`, `6M`, `1Y`, inline `Every [N] [unit]` stepper + dropdown, `beginning [date]` honoring `DateTimePickerStyle`, live preview).
+  - `SummaryFilterBottomSheet`, `HistoryChartOptionsSheet`, and live-updating `CategoryDrillDownSheet` (tapping any transaction edits/deletes it via `AddEditTransactionSheet`).
+- **Transactions Pre-Filter Integration:** Clicking **View All Transactions** on Summary sets a clearable `transactionsDateRangeFilter` banner in `TransactionsScreen.kt` scoped to the active period.
+- **Localization & Persistence:** Added `summary_*` strings in English, Bengali (`values-bn`), and Hindi (`values-hi`). Persisted cycle/chart preferences inside DataStore (`SettingsModels.kt` / `SettingsRepository.kt`) with zero Room schema bump required.
+
+---
+
+## Material 3 Expressive Settings System Architecture (`v1.3.0`)
 
 ### 1. Typed Jetpack DataStore Persistence
 - **Package:** `com.ariexpense.app.data.settings`
-- **`SettingsModels.kt`:** Strongly typed enums and `@Serializable data class AppSettings` covering General, Widgets, Theme & Style, Transactions, Localization, Keypad, Currency & Exchange Rates.
+- **`SettingsModels.kt`:** Strongly typed enums and `@Serializable data class AppSettings` covering General, Widgets, Theme & Style, Transactions, Localization, Keypad, Currency & Exchange Rates, and Summary cycle preferences.
 - **`SettingsRepository.kt`:** Backed by `preferencesDataStore(name = "ariexpense_settings")`, exposing both `Flow<AppSettings>` and eager `StateFlow<AppSettings>`, atomic typed mutators, legacy v1.2.4 theme migration, backup serialization (`exportSettingsJson` / `importSettingsJson`), and automatic Glance widget refresh hooks.
 
 ### 2. Root Settings Hub & Five Sub-Screens
 Removed legacy "About Cashew" / "Tools & Extras" clutter and replaced `MoreScreen` with a modular Material 3 Expressive Settings suite:
-- **`SettingsHubScreen.kt`:** Prominent Google Account & Cloud Sync card (avatar, name, email, last synced status, quick Sign In / Sync button), 5 grouped `24dp` tonal navigation cards with haptic feedback, and **About AriExpense** footer (`v1.3.0`, Build `8`, `Dipti926/AriExpense`).
+- **`SettingsHubScreen.kt`:** Prominent Google Account & Cloud Sync card (avatar, name, email, last synced status, quick Sign In / Sync button), **All Spending Summary** highlight card, 5 grouped `24dp` tonal navigation cards with haptic feedback, and **About AriExpense** footer (`v1.4.0`, Build `9`, `Dipti926/AriExpense`).
 - **`GeneralSettingsScreen.kt`:** Biometric Lock (`Off` / `App Open` / `App Open & Resume` via `androidx.biometric`), global Haptic Feedback switch, drag-to-reorder & visibility toggle sheets for **Home Page Cards** and **Navigation Tabs** (`Home` and `More` anchored), plus live configuration dialogs for **Net Worth**, **Income/Expense**, **Budget** Glance widgets, and **Widget Theme**.
 - **`ThemeStyleSettingsScreen.kt`:** 6 Accent Color palettes (Sage Green, Warm Amber, Periwinkle Blue, Crimson, Teal, Violet), Material You dynamic color toggle (Android 12+), Theme Mode (`System`, `Dark`, `Light`, `Pitch-Black AMOLED`), Icon Style (`Rounded`, `Outlined`, `Filled`, `Two-Tone`), Category Icon Pack (`Material Expressive`, `Minimal Line`, `Vibrant Filled`), shared **Transactions List & Layout** sheet, Net Total Style (`Colorful`, `Monochrome`, `Badge Pill`), Progress Bar Style (`Simple`, `Thick Expressive Pill`, `Segmented`), and Animations & Motion level (`All`, `Reduced`, `None`).
 - **`TransactionsSettingsScreen.kt` + `PinnedTransactionsScreen.kt` + `ScheduledTransactionsScreen.kt`:** Shared Layout sheet link, Receipt Attachments button toggle (`PickVisualMedia` + `TakePicture` via `FileProvider`), Auto-Add Titles toggle, Initial Input Prompts (`Amount Keypad First`, `Category Picker First`, `Title Input First`, `None`), Auto-Pay overdue bills (`ScheduledTransactionWorker`), Paid Date mode, Confirm Amount mode, Android 13+ notification reminders, and full CRUD/reorder/quick-log screens for pinned templates and scheduled bills.
@@ -30,5 +49,5 @@ Removed legacy "About Cashew" / "Tools & Extras" clutter and replaced `MoreScree
 - `WidgetThemePalette` (`System`, `Dark`, `Light`, `Material You Dynamic`, `AMOLED Black`) refreshed live via `WidgetUpdater.refreshAll(context)`.
 
 ### 5. Build & Release Versioning
-- `versionCode = 8`, `versionName = "1.3.0"`
+- `versionCode = 9`, `versionName = "1.4.0"`
 - Universal APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`), signed via permanent release key in GitHub Actions CI.

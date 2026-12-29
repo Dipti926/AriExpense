@@ -21,6 +21,11 @@
     <string name="settings_import_export">ইমপোর্ট ও এক্সপোর্ট</string>
     <string name="settings_about">AriExpense সম্পর্কে</string>
 
+    <!-- All Spending Summary -->
+    <string name="summary_entry_title">সব খরচের সারসংক্ষেপ</string>
+    <string name="summary_entry_subtitle">আপনার খরচের সব পরিসংখ্যান এক জায়গায়</string>
+    <string name="summary_title">সারসংক্ষেপ</string>
+
     <!-- Common Actions & Labels -->
     <string name="action_save">সংরক্ষণ</string>
     <string name="action_cancel">বাতিল</string>

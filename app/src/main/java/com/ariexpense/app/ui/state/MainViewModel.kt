@@ -42,6 +42,8 @@ import com.ariexpense.app.data.settings.NetTotalStyle
 import com.ariexpense.app.data.settings.NumberFormatStyle
 import com.ariexpense.app.data.settings.ProgressBarStyle
 import com.ariexpense.app.data.settings.ScheduledPaidDateMode
+import com.ariexpense.app.data.settings.SummaryCycleUnit
+import com.ariexpense.app.data.settings.SummaryHistoryChartMode
 import com.ariexpense.app.data.settings.ThemeMode
 import com.ariexpense.app.data.settings.TransactionDensity
 import com.ariexpense.app.data.settings.WidgetCashFlowPeriod
@@ -67,6 +69,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
+
+data class TransactionsDateRangeFilter(
+    val startMillis: Long,
+    val endMillisExclusive: Long,
+    val label: String
+)
 
 data class MainUiState(
     val preferences: AppPreferences = AppPreferences(),
@@ -95,7 +103,8 @@ data class MainUiState(
     val syncStatusMessage: String? = null,
     val pendingConsentIntent: Intent? = null,
     val lastImportSummary: ImportSummary? = null,
-    val isRefreshingRates: Boolean = false
+    val isRefreshingRates: Boolean = false,
+    val transactionsDateRangeFilter: TransactionsDateRangeFilter? = null
 ) {
     val activeAccount: AccountEntity?
         get() = accounts.firstOrNull { it.id == selectedAccountId } ?: accounts.firstOrNull()
@@ -126,7 +135,8 @@ private data class LocalSyncUi(
     val syncMessage: String?,
     val pendingConsentIntent: Intent?,
     val lastImportSummary: ImportSummary?,
-    val isRefreshingRates: Boolean
+    val isRefreshingRates: Boolean,
+    val transactionsDateRangeFilter: TransactionsDateRangeFilter?
 )
 
 private data class CoreDataBundle(
@@ -155,6 +165,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _pendingConsentIntent = MutableStateFlow<Intent?>(null)
     private val _lastImportSummary = MutableStateFlow<ImportSummary?>(null)
     private val _isRefreshingRates = MutableStateFlow(false)
+    private val _transactionsDateRangeFilter = MutableStateFlow<TransactionsDateRangeFilter?>(null)
 
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
@@ -174,8 +185,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         syncControlFlow1,
         _pendingConsentIntent,
         _lastImportSummary,
-        _isRefreshingRates
-    ) { arr, intent, summary, refreshing ->
+        _isRefreshingRates,
+        _transactionsDateRangeFilter
+    ) { arr, intent, summary, refreshing, txDateFilter ->
         LocalSyncUi(
             selectedAccountId = arr[0] as String?,
             selectedWealthMonthKey = arr[1] as String,
@@ -183,7 +195,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             syncMessage = arr[3] as String?,
             pendingConsentIntent = intent,
             lastImportSummary = summary,
-            isRefreshingRates = refreshing
+            isRefreshingRates = refreshing,
+            transactionsDateRangeFilter = txDateFilter
         )
     }
 
@@ -295,7 +308,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             syncStatusMessage = controls.syncMessage,
             pendingConsentIntent = controls.pendingConsentIntent,
             lastImportSummary = controls.lastImportSummary,
-            isRefreshingRates = controls.isRefreshingRates
+            isRefreshingRates = controls.isRefreshingRates,
+            transactionsDateRangeFilter = controls.transactionsDateRangeFilter
         )
     }.stateIn(
         scope = viewModelScope,
@@ -750,6 +764,53 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setNumberFormatStyle(style: NumberFormatStyle) {
         viewModelScope.launch { container.settingsRepository.setNumberFormatStyle(style) }
+    }
+
+    // All Spending Summary & Transactions period pre-filter actions
+    fun setTransactionsDateRangeFilter(startMillis: Long, endMillisExclusive: Long, label: String) {
+        _transactionsDateRangeFilter.value = TransactionsDateRangeFilter(
+            startMillis = startMillis,
+            endMillisExclusive = endMillisExclusive,
+            label = label
+        )
+    }
+
+    fun clearTransactionsDateRangeFilter() {
+        _transactionsDateRangeFilter.value = null
+    }
+
+    fun setSummaryPeriodConfig(
+        isAllTime: Boolean,
+        cycleCount: Int,
+        cycleUnit: SummaryCycleUnit,
+        cycleStartEpochDay: Long
+    ) {
+        viewModelScope.launch {
+            container.settingsRepository.setSummaryPeriodConfig(
+                isAllTime = isAllTime,
+                cycleCount = cycleCount,
+                cycleUnit = cycleUnit,
+                cycleStartEpochDay = cycleStartEpochDay
+            )
+        }
+    }
+
+    fun setSummaryClassificationOptions(
+        includeSavings: Boolean,
+        includeTransfers: Boolean
+    ) {
+        viewModelScope.launch {
+            container.settingsRepository.setSummaryClassificationOptions(
+                includeSavings = includeSavings,
+                includeTransfers = includeTransfers
+            )
+        }
+    }
+
+    fun setSummaryHistoryChartMode(mode: SummaryHistoryChartMode) {
+        viewModelScope.launch {
+            container.settingsRepository.setSummaryHistoryChartMode(mode)
+        }
     }
 
     // Legacy Preferences & Cloud Sync

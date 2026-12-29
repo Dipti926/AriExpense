@@ -82,6 +82,7 @@ fun HomeScreen(
     onOpenSettingsClick: () -> Unit,
     onOpenTransactionsClick: () -> Unit = {},
     onOpenWealthClick: () -> Unit = {},
+    onOpenSummary: () -> Unit = {},
     onEditTransactionClick: (TransactionEntity) -> Unit = {},
     onSyncNowClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -176,6 +177,13 @@ fun HomeScreen(
                                 onClick = {
                                     menuExpanded = false
                                     onEditBudgetClick()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("All Spending Summary") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onOpenSummary()
                                 }
                             )
                             DropdownMenuItem(

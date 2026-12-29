@@ -239,6 +239,22 @@ enum class NumberFormatStyle(val label: String) {
 }
 
 @Serializable
+enum class SummaryCycleUnit(val singular: String, val plural: String) {
+    DAY("day", "days"),
+    WEEK("week", "weeks"),
+    MONTH("month", "months"),
+    YEAR("year", "years");
+
+    fun formatCycle(count: Int): String = if (count == 1) "1 $singular" else "$count $plural"
+}
+
+@Serializable
+enum class SummaryHistoryChartMode(val label: String) {
+    INCOME_VS_EXPENSE("Income vs. Expense Bars"),
+    NET_TOTAL("Net Total Trend")
+}
+
+@Serializable
 data class CurrencyOption(
     val code: String,
     val symbol: String,
@@ -382,7 +398,16 @@ data class AppSettings(
     val firstWeekday: FirstWeekday = FirstWeekday.DEFAULT,
     val keypadLayout: KeypadLayout = KeypadLayout.PHONE_123,
     val keypadMathOperatorsEnabled: Boolean = true,
-    val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.INDIAN_GROUPED
+    val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.INDIAN_GROUPED,
+
+    // All Spending Summary
+    val summaryIsAllTime: Boolean = true,
+    val summaryCycleCount: Int = 1,
+    val summaryCycleUnit: SummaryCycleUnit = SummaryCycleUnit.MONTH,
+    val summaryCycleStartEpochDay: Long = 20240L, // 2025-06-01
+    val summaryIncludeSavingsInOutgoing: Boolean = false,
+    val summaryIncludeTransfersInOutgoing: Boolean = false,
+    val summaryHistoryChartMode: SummaryHistoryChartMode = SummaryHistoryChartMode.INCOME_VS_EXPENSE
 ) {
     val primaryCurrency: CurrencyOption
         get() = SupportedCurrencies.find(primaryCurrencyCode)

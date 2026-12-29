@@ -92,6 +92,15 @@ class SettingsRepository(
         val KEYPAD_MATH_OPERATORS = booleanPreferencesKey("keypad_math_operators")
         val NUMBER_FORMAT_STYLE = stringPreferencesKey("number_format_style")
 
+        // All Spending Summary preferences
+        val SUMMARY_IS_ALL_TIME = booleanPreferencesKey("summary_is_all_time")
+        val SUMMARY_CYCLE_COUNT = intPreferencesKey("summary_cycle_count")
+        val SUMMARY_CYCLE_UNIT = stringPreferencesKey("summary_cycle_unit")
+        val SUMMARY_CYCLE_START_EPOCH_DAY = longPreferencesKey("summary_cycle_start_epoch_day")
+        val SUMMARY_INCLUDE_SAVINGS = booleanPreferencesKey("summary_include_savings_in_outgoing")
+        val SUMMARY_INCLUDE_TRANSFERS = booleanPreferencesKey("summary_include_transfers_in_outgoing")
+        val SUMMARY_HISTORY_CHART_MODE = stringPreferencesKey("summary_history_chart_mode")
+
         val LEGACY_THEME_MIGRATED = booleanPreferencesKey("legacy_theme_migrated")
     }
 
@@ -174,7 +183,18 @@ class SettingsRepository(
             firstWeekday = prefs.enumValue(Keys.FIRST_WEEKDAY, FirstWeekday.DEFAULT),
             keypadLayout = prefs.enumValue(Keys.KEYPAD_LAYOUT, KeypadLayout.PHONE_123),
             keypadMathOperatorsEnabled = prefs[Keys.KEYPAD_MATH_OPERATORS] ?: true,
-            numberFormatStyle = prefs.enumValue(Keys.NUMBER_FORMAT_STYLE, NumberFormatStyle.INDIAN_GROUPED)
+            numberFormatStyle = prefs.enumValue(Keys.NUMBER_FORMAT_STYLE, NumberFormatStyle.INDIAN_GROUPED),
+
+            summaryIsAllTime = prefs[Keys.SUMMARY_IS_ALL_TIME] ?: true,
+            summaryCycleCount = (prefs[Keys.SUMMARY_CYCLE_COUNT] ?: 1).coerceIn(1, 12),
+            summaryCycleUnit = prefs.enumValue(Keys.SUMMARY_CYCLE_UNIT, SummaryCycleUnit.MONTH),
+            summaryCycleStartEpochDay = prefs[Keys.SUMMARY_CYCLE_START_EPOCH_DAY] ?: 20240L,
+            summaryIncludeSavingsInOutgoing = prefs[Keys.SUMMARY_INCLUDE_SAVINGS] ?: false,
+            summaryIncludeTransfersInOutgoing = prefs[Keys.SUMMARY_INCLUDE_TRANSFERS] ?: false,
+            summaryHistoryChartMode = prefs.enumValue(
+                Keys.SUMMARY_HISTORY_CHART_MODE,
+                SummaryHistoryChartMode.INCOME_VS_EXPENSE
+            )
         )
     }
 
@@ -420,6 +440,35 @@ class SettingsRepository(
         onWidgetRelevantSettingChanged()
     }
 
+    // All Spending Summary mutators
+    suspend fun setSummaryPeriodConfig(
+        isAllTime: Boolean,
+        cycleCount: Int,
+        cycleUnit: SummaryCycleUnit,
+        cycleStartEpochDay: Long
+    ) {
+        context.ariSettingsDataStore.edit {
+            it[Keys.SUMMARY_IS_ALL_TIME] = isAllTime
+            it[Keys.SUMMARY_CYCLE_COUNT] = cycleCount.coerceIn(1, 12)
+            it[Keys.SUMMARY_CYCLE_UNIT] = cycleUnit.name
+            it[Keys.SUMMARY_CYCLE_START_EPOCH_DAY] = cycleStartEpochDay
+        }
+    }
+
+    suspend fun setSummaryClassificationOptions(
+        includeSavings: Boolean,
+        includeTransfers: Boolean
+    ) {
+        context.ariSettingsDataStore.edit {
+            it[Keys.SUMMARY_INCLUDE_SAVINGS] = includeSavings
+            it[Keys.SUMMARY_INCLUDE_TRANSFERS] = includeTransfers
+        }
+    }
+
+    suspend fun setSummaryHistoryChartMode(mode: SummaryHistoryChartMode) {
+        context.ariSettingsDataStore.edit { it[Keys.SUMMARY_HISTORY_CHART_MODE] = mode.name }
+    }
+
     suspend fun exportSettingsJson(): String {
         return json.encodeToString(getCurrentSettings())
     }
@@ -476,6 +525,14 @@ class SettingsRepository(
             prefs[Keys.KEYPAD_LAYOUT] = parsed.keypadLayout.name
             prefs[Keys.KEYPAD_MATH_OPERATORS] = parsed.keypadMathOperatorsEnabled
             prefs[Keys.NUMBER_FORMAT_STYLE] = parsed.numberFormatStyle.name
+
+            prefs[Keys.SUMMARY_IS_ALL_TIME] = parsed.summaryIsAllTime
+            prefs[Keys.SUMMARY_CYCLE_COUNT] = parsed.summaryCycleCount.coerceIn(1, 12)
+            prefs[Keys.SUMMARY_CYCLE_UNIT] = parsed.summaryCycleUnit.name
+            prefs[Keys.SUMMARY_CYCLE_START_EPOCH_DAY] = parsed.summaryCycleStartEpochDay
+            prefs[Keys.SUMMARY_INCLUDE_SAVINGS] = parsed.summaryIncludeSavingsInOutgoing
+            prefs[Keys.SUMMARY_INCLUDE_TRANSFERS] = parsed.summaryIncludeTransfersInOutgoing
+            prefs[Keys.SUMMARY_HISTORY_CHART_MODE] = parsed.summaryHistoryChartMode.name
         }
         onWidgetRelevantSettingChanged()
     }

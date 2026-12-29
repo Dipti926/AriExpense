@@ -85,6 +85,7 @@ fun TransactionsScreen(
     onImportClick: () -> Unit = {},
     onQuickLogPinned: (PinnedTransactionEntity) -> Unit = {},
     onMarkScheduledPaid: (ScheduledTransactionEntity, Double?) -> Unit = { _, _ -> },
+    onClearDateRangeFilter: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val settings = LocalAppSettings.current
@@ -104,8 +105,15 @@ fun TransactionsScreen(
 
     val accountMap = remember(state.accounts) { state.accounts.associateBy { it.id } }
     val categoryMap = remember(state.categories) { state.categories.associateBy { it.id } }
+    val dateRangeFilter = state.transactionsDateRangeFilter
 
-    val filtered = remember(state.transactions, searchQuery, selectedTypeFilter, selectedCategoryFilter) {
+    val filtered = remember(
+        state.transactions,
+        searchQuery,
+        selectedTypeFilter,
+        selectedCategoryFilter,
+        dateRangeFilter
+    ) {
         state.transactions.filter { tx ->
             val matchesQuery = searchQuery.isBlank() ||
                 tx.title.contains(searchQuery, ignoreCase = true) ||
@@ -113,7 +121,9 @@ fun TransactionsScreen(
                 (categoryMap[tx.categoryId]?.name?.contains(searchQuery, ignoreCase = true) == true)
             val matchesType = selectedTypeFilter == "ALL" || tx.type == selectedTypeFilter
             val matchesCat = selectedCategoryFilter == null || tx.categoryId == selectedCategoryFilter
-            matchesQuery && matchesType && matchesCat
+            val matchesDateRange = dateRangeFilter == null ||
+                tx.timestamp in dateRangeFilter.startMillis until dateRangeFilter.endMillisExclusive
+            matchesQuery && matchesType && matchesCat && matchesDateRange
         }
     }
 
@@ -209,6 +219,46 @@ fun TransactionsScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        if (dateRangeFilter != null) {
+            item(key = "date_range_filter_banner") {
+                Surface(
+                    shape = RoundedCornerShape(ExpressiveRadii.Pill),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(ExpressiveRadii.Pill))
+                        .clickable {
+                            haptics.tick()
+                            onClearDateRangeFilter()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarMonth,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Period: ${dateRangeFilter.label}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Clear period filter",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
         }
 
         // Quick-Log Pinned Transactions strip

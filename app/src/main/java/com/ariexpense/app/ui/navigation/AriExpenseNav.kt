@@ -47,6 +47,7 @@ object SettingsRoutes {
     const val PINNED_TRANSACTIONS = "settings/pinned"
     const val SCHEDULED_TRANSACTIONS = "settings/scheduled"
     const val EXCHANGE_RATES = "settings/exchange_rates"
+    const val SUMMARY = "settings/summary"
 }
 
 @Composable
