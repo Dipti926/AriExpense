@@ -9,11 +9,14 @@ import androidx.lifecycle.viewModelScope
 import com.ariexpense.app.data.local.AccountEntity
 import com.ariexpense.app.data.local.BudgetEntity
 import com.ariexpense.app.data.local.CategoryEntity
+import com.ariexpense.app.data.local.PinnedTransactionEntity
+import com.ariexpense.app.data.local.ScheduledTransactionEntity
 import com.ariexpense.app.data.local.TransactionEntity
 import com.ariexpense.app.data.local.WealthItemEntity
 import com.ariexpense.app.data.local.WealthSnapshotEntity
 import com.ariexpense.app.data.model.CategorySpendingSummary
 import com.ariexpense.app.data.model.ChartPoint
+import com.ariexpense.app.data.model.RecurrenceFrequency
 import com.ariexpense.app.data.model.SyncState
 import com.ariexpense.app.data.model.TransactionType
 import com.ariexpense.app.data.model.WealthBucketType
@@ -21,11 +24,37 @@ import com.ariexpense.app.data.model.WealthItemWithDelta
 import com.ariexpense.app.data.model.isNonExpenseCategory
 import com.ariexpense.app.data.model.normalizeCategoryName
 import com.ariexpense.app.data.repository.AppPreferences
+import com.ariexpense.app.data.settings.AccentColorOption
+import com.ariexpense.app.data.settings.AnimationLevel
+import com.ariexpense.app.data.settings.AppLanguage
+import com.ariexpense.app.data.settings.AppSettings
+import com.ariexpense.app.data.settings.BiometricLockMode
+import com.ariexpense.app.data.settings.CategoryIconPack
+import com.ariexpense.app.data.settings.ClockFormat
+import com.ariexpense.app.data.settings.ConfirmAmountMode
+import com.ariexpense.app.data.settings.DateFormatStyle
+import com.ariexpense.app.data.settings.DateTimePickerStyle
+import com.ariexpense.app.data.settings.FirstWeekday
+import com.ariexpense.app.data.settings.IconStyle
+import com.ariexpense.app.data.settings.InitialInputPrompt
+import com.ariexpense.app.data.settings.KeypadLayout
+import com.ariexpense.app.data.settings.NetTotalStyle
+import com.ariexpense.app.data.settings.NumberFormatStyle
+import com.ariexpense.app.data.settings.ProgressBarStyle
+import com.ariexpense.app.data.settings.ScheduledPaidDateMode
+import com.ariexpense.app.data.settings.ThemeMode
+import com.ariexpense.app.data.settings.TransactionDensity
+import com.ariexpense.app.data.settings.WidgetCashFlowPeriod
+import com.ariexpense.app.data.settings.WidgetNetWorthPeriod
+import com.ariexpense.app.data.settings.WidgetTheme
 import com.ariexpense.app.data.sync.AuthResult
 import com.ariexpense.app.data.sync.CloudSyncOutcome
+import com.ariexpense.app.data.sync.ExternalDataExporters
+import com.ariexpense.app.data.sync.ImportSummary
 import com.ariexpense.app.di.AppContainer
 import com.ariexpense.app.ui.theme.ThemeStyle
 import com.ariexpense.app.util.DateUtils
+import com.ariexpense.app.util.ExchangeRateService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -41,10 +70,13 @@ import java.time.ZoneId
 
 data class MainUiState(
     val preferences: AppPreferences = AppPreferences(),
+    val settings: AppSettings = AppSettings(),
     val accounts: List<AccountEntity> = emptyList(),
     val selectedAccountId: String? = null,
     val categories: List<CategoryEntity> = emptyList(),
     val transactions: List<TransactionEntity> = emptyList(),
+    val scheduledTransactions: List<ScheduledTransactionEntity> = emptyList(),
+    val pinnedTransactions: List<PinnedTransactionEntity> = emptyList(),
     val currentMonthKey: String = DateUtils.currentMonthKey(),
     val selectedWealthMonthKey: String = DateUtils.currentMonthKey(),
     val overallBudgetLimit: Double = 0.0,
@@ -61,7 +93,9 @@ data class MainUiState(
     val netWorthHistory: List<ChartPoint> = emptyList(),
     val syncState: SyncState = SyncState.IDLE,
     val syncStatusMessage: String? = null,
-    val pendingConsentIntent: Intent? = null
+    val pendingConsentIntent: Intent? = null,
+    val lastImportSummary: ImportSummary? = null,
+    val isRefreshingRates: Boolean = false
 ) {
     val activeAccount: AccountEntity?
         get() = accounts.firstOrNull { it.id == selectedAccountId } ?: accounts.firstOrNull()
@@ -70,7 +104,7 @@ data class MainUiState(
         get() = activeAccount?.let { acc -> transactions.count { it.accountId == acc.id || it.toAccountId == acc.id } } ?: 0
 
     val budgetRemaining: Double get() = overallBudgetLimit - currentMonthExpense
-    val isOverBudget: Boolean get() = currentMonthExpense > overallBudgetLimit
+    val isOverBudget: Boolean get() = overallBudgetLimit > 0.0 && currentMonthExpense > overallBudgetLimit
     val budgetRatio: Float
         get() = if (overallBudgetLimit > 0.0) (currentMonthExpense / overallBudgetLimit).toFloat().coerceAtLeast(0f) else 0f
 
@@ -90,7 +124,25 @@ private data class LocalSyncUi(
     val selectedWealthMonthKey: String,
     val syncState: SyncState,
     val syncMessage: String?,
-    val pendingConsentIntent: Intent?
+    val pendingConsentIntent: Intent?,
+    val lastImportSummary: ImportSummary?,
+    val isRefreshingRates: Boolean
+)
+
+private data class CoreDataBundle(
+    val prefs: AppPreferences,
+    val settings: AppSettings,
+    val accounts: List<AccountEntity>,
+    val categories: List<CategoryEntity>,
+    val transactions: List<TransactionEntity>,
+    val budgets: List<BudgetEntity>
+)
+
+private data class ExtraDataBundle(
+    val wealthItems: List<WealthItemEntity>,
+    val wealthSnapshots: List<WealthSnapshotEntity>,
+    val scheduled: List<ScheduledTransactionEntity>,
+    val pinned: List<PinnedTransactionEntity>
 )
 
 class MainViewModel(private val container: AppContainer) : ViewModel() {
@@ -101,66 +153,96 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _syncState = MutableStateFlow(SyncState.IDLE)
     private val _syncMessage = MutableStateFlow<String?>(null)
     private val _pendingConsentIntent = MutableStateFlow<Intent?>(null)
+    private val _lastImportSummary = MutableStateFlow<ImportSummary?>(null)
+    private val _isRefreshingRates = MutableStateFlow(false)
 
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
 
     val isReady: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
 
-    private val localControlsFlow = combine(
+    private val syncControlFlow1 = combine(
         _selectedAccountId,
         _selectedWealthMonthKey,
         _syncState,
-        _syncMessage,
-        _pendingConsentIntent
-    ) { accId, wealthMonth, syncState, syncMsg, intent ->
-        LocalSyncUi(accId, wealthMonth, syncState, syncMsg, intent)
+        _syncMessage
+    ) { accId, wealthMonth, syncState, syncMsg ->
+        arrayOf<Any?>(accId, wealthMonth, syncState, syncMsg)
     }
 
-    private val dataFlow = combine(
-        container.preferencesRepository.preferences,
-        container.expenseRepository.accounts,
-        container.expenseRepository.categories,
-        container.expenseRepository.transactions,
-        container.expenseRepository.budgets
-    ) { prefs, accounts, categories, txs, budgets ->
-        Tuple5(prefs, accounts, categories, txs, budgets)
+    private val localControlsFlow = combine(
+        syncControlFlow1,
+        _pendingConsentIntent,
+        _lastImportSummary,
+        _isRefreshingRates
+    ) { arr, intent, summary, refreshing ->
+        LocalSyncUi(
+            selectedAccountId = arr[0] as String?,
+            selectedWealthMonthKey = arr[1] as String,
+            syncState = arr[2] as SyncState,
+            syncMessage = arr[3] as String?,
+            pendingConsentIntent = intent,
+            lastImportSummary = summary,
+            isRefreshingRates = refreshing
+        )
     }
 
-    private val wealthFlow = combine(
+    private val coreDataFlow = combine(
+        combine(
+            container.preferencesRepository.preferences,
+            container.settingsRepository.settings
+        ) { p, s -> p to s },
+        combine(
+            container.expenseRepository.accounts,
+            container.expenseRepository.categories,
+            container.expenseRepository.transactions,
+            container.expenseRepository.budgets
+        ) { accounts, categories, txs, budgets ->
+            arrayOf<Any>(accounts, categories, txs, budgets)
+        }
+    ) { (prefs, settings), arr ->
+        @Suppress("UNCHECKED_CAST")
+        CoreDataBundle(
+            prefs = prefs,
+            settings = settings,
+            accounts = arr[0] as List<AccountEntity>,
+            categories = arr[1] as List<CategoryEntity>,
+            transactions = arr[2] as List<TransactionEntity>,
+            budgets = arr[3] as List<BudgetEntity>
+        )
+    }
+
+    private val extraDataFlow = combine(
         container.wealthRepository.wealthItems,
-        container.wealthRepository.wealthSnapshots
-    ) { items, snapshots -> items to snapshots }
+        container.wealthRepository.wealthSnapshots,
+        container.expenseRepository.scheduledTransactions,
+        container.expenseRepository.pinnedTransactions
+    ) { items, snapshots, scheduled, pinned ->
+        ExtraDataBundle(items, snapshots, scheduled, pinned)
+    }
 
     val uiState: StateFlow<MainUiState> = combine(
-        dataFlow,
-        wealthFlow,
+        coreDataFlow,
+        extraDataFlow,
         localControlsFlow,
         _activeMonthKey
-    ) { (prefs, accounts, categories, txs, budgets), (wealthItems, snapshots), controls, currentMonth ->
+    ) { core, extra, controls, currentMonth ->
         val monthly = computeMonthlyBudgetAggregation(
-            categories = categories,
-            transactions = txs,
-            budgets = budgets,
+            categories = core.categories,
+            transactions = core.transactions,
+            budgets = core.budgets,
             activeMonthKey = currentMonth,
             zoneId = ZoneId.systemDefault()
         )
-        val currentMonthExpense = monthly.currentMonthExpense
-        val currentMonthIncome = monthly.currentMonthIncome
-        val lastMonthExpense = monthly.lastMonthExpense
-        val overallBudget = monthly.overallBudgetLimit
-        val categorySummaries = monthly.categorySummaries
+        val activeAccount = core.accounts.firstOrNull { it.id == controls.selectedAccountId } ?: core.accounts.firstOrNull()
+        val cashFlowPoints = buildLast30DayBalanceSeries(activeAccount, core.transactions)
 
-        val activeAccount = accounts.firstOrNull { it.id == controls.selectedAccountId } ?: accounts.firstOrNull()
-        val cashFlowPoints = buildLast30DayBalanceSeries(activeAccount, txs)
-
-        // Wealth calculations for selected month
         val wealthMonth = controls.selectedWealthMonthKey
         val prevWealthMonth = DateUtils.shiftMonthKey(wealthMonth, -1)
-        val snapMap = snapshots.filter { it.monthKey == wealthMonth }.associateBy { it.wealthItemId }
-        val prevSnapMap = snapshots.filter { it.monthKey == prevWealthMonth }.associateBy { it.wealthItemId }
+        val snapMap = extra.wealthSnapshots.filter { it.monthKey == wealthMonth }.associateBy { it.wealthItemId }
+        val prevSnapMap = extra.wealthSnapshots.filter { it.monthKey == prevWealthMonth }.associateBy { it.wealthItemId }
 
-        val mappedWealth = wealthItems.map { item ->
+        val mappedWealth = extra.wealthItems.map { item ->
             val currentVal = snapMap[item.id]?.value ?: 0.0
             val prevVal = prevSnapMap[item.id]?.value ?: currentVal
             WealthItemWithDelta(
@@ -184,22 +266,25 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         val prevAssets = assets.sumOf { it.previousValue }
         val prevLiabilities = liabilities.sumOf { it.previousValue }
 
-        val historyPoints = buildNetWorthHistory(wealthItems, snapshots, currentMonth)
+        val historyPoints = buildNetWorthHistory(extra.wealthItems, extra.wealthSnapshots, currentMonth)
 
         MainUiState(
-            preferences = prefs,
-            accounts = accounts,
+            preferences = core.prefs,
+            settings = core.settings,
+            accounts = core.accounts,
             selectedAccountId = activeAccount?.id,
-            categories = categories,
-            transactions = txs,
+            categories = core.categories,
+            transactions = core.transactions,
+            scheduledTransactions = extra.scheduled,
+            pinnedTransactions = extra.pinned,
             currentMonthKey = currentMonth,
             selectedWealthMonthKey = wealthMonth,
-            overallBudgetLimit = overallBudget,
-            currentMonthExpense = currentMonthExpense,
-            currentMonthIncome = currentMonthIncome,
-            lastMonthExpense = lastMonthExpense,
+            overallBudgetLimit = monthly.overallBudgetLimit,
+            currentMonthExpense = monthly.currentMonthExpense,
+            currentMonthIncome = monthly.currentMonthIncome,
+            lastMonthExpense = monthly.lastMonthExpense,
             cashFlowPoints = cashFlowPoints,
-            categorySummaries = categorySummaries,
+            categorySummaries = monthly.categorySummaries,
             wealthAssets = assets,
             wealthLiabilities = liabilities,
             totalAssets = totalAssets,
@@ -208,7 +293,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             netWorthHistory = historyPoints,
             syncState = controls.syncState,
             syncStatusMessage = controls.syncMessage,
-            pendingConsentIntent = controls.pendingConsentIntent
+            pendingConsentIntent = controls.pendingConsentIntent,
+            lastImportSummary = controls.lastImportSummary,
+            isRefreshingRates = controls.isRefreshingRates
         )
     }.stateIn(
         scope = viewModelScope,
@@ -228,7 +315,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             allTxs
         }
 
-        // Reconstruct daily closing balance working backward from current balance
         val dailyNetDelta = mutableMapOf<LocalDate, Double>()
         scopedTxs.forEach { tx ->
             val day = DateUtils.toLocalDate(tx.timestamp)
@@ -281,6 +367,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    // Core data actions
     fun selectAccount(accountId: String) {
         _selectedAccountId.value = accountId
     }
@@ -298,10 +385,12 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         accountId: String,
         toAccountId: String?,
         timestamp: Long,
-        notes: String
+        notes: String,
+        attachmentUri: String? = null
     ) {
         if (amount <= 0.0) return
         viewModelScope.launch {
+            val autoTitle = container.settingsRepository.getCurrentSettings().autoAddTitles
             container.expenseRepository.saveTransaction(
                 existingId = existingId,
                 title = title,
@@ -311,7 +400,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 accountId = accountId,
                 toAccountId = toAccountId,
                 timestamp = timestamp,
-                notes = notes
+                notes = notes,
+                attachmentUri = attachmentUri,
+                autoAddTitle = autoTitle
             )
             _snackbarEvents.emit(if (existingId == null) "Transaction added" else "Transaction updated")
         }
@@ -324,13 +415,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun addAccount(
-        name: String,
-        institution: String,
-        accountType: String,
-        initialBalance: Double,
-        colorHex: Long
-    ) {
+    fun addAccount(name: String, institution: String, accountType: String, initialBalance: Double, colorHex: Long) {
         if (name.isBlank()) return
         viewModelScope.launch {
             container.expenseRepository.addAccount(name, institution, accountType, initialBalance, colorHex)
@@ -359,6 +444,315 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun addWealthItem(
+        name: String,
+        subtitle: String,
+        bucketType: WealthBucketType,
+        iconKey: String,
+        colorHex: Long,
+        initialValue: Double
+    ) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            container.wealthRepository.addWealthItem(
+                name = name,
+                subtitle = subtitle,
+                bucketType = bucketType,
+                iconKey = iconKey,
+                colorHex = colorHex,
+                initialMonthKey = _selectedWealthMonthKey.value,
+                initialValue = initialValue
+            )
+            _snackbarEvents.emit("Added '$name' to ${if (bucketType == WealthBucketType.ASSET) "Assets" else "Liabilities"}")
+        }
+    }
+
+    // Scheduled Transactions actions
+    fun saveScheduledTransaction(
+        existingId: String?,
+        title: String,
+        amount: Double,
+        type: TransactionType,
+        categoryId: String,
+        accountId: String,
+        toAccountId: String?,
+        nextDueAt: Long,
+        recurrence: RecurrenceFrequency,
+        isVariableAmount: Boolean,
+        notes: String,
+        isActive: Boolean = true
+    ) {
+        viewModelScope.launch {
+            container.expenseRepository.saveScheduledTransaction(
+                existingId, title, amount, type, categoryId, accountId, toAccountId,
+                nextDueAt, recurrence, isVariableAmount, notes, isActive
+            )
+            _snackbarEvents.emit(if (existingId == null) "Scheduled bill added" else "Scheduled bill updated")
+        }
+    }
+
+    fun deleteScheduledTransaction(id: String) {
+        viewModelScope.launch {
+            container.expenseRepository.deleteScheduledTransaction(id)
+            _snackbarEvents.emit("Scheduled bill deleted")
+        }
+    }
+
+    fun markScheduledPaid(
+        scheduled: ScheduledTransactionEntity,
+        overrideAmount: Double? = null
+    ) {
+        viewModelScope.launch {
+            val currentSettings = container.settingsRepository.getCurrentSettings()
+            val paidTimestamp = when (currentSettings.scheduledPaidDateMode) {
+                ScheduledPaidDateMode.CURRENT_DATE -> System.currentTimeMillis()
+                ScheduledPaidDateMode.SCHEDULED_DUE_DATE -> scheduled.nextDueAt
+            }
+            val finalAmount = overrideAmount ?: scheduled.amount
+            container.expenseRepository.markScheduledTransactionPaid(scheduled, finalAmount, paidTimestamp)
+            _snackbarEvents.emit("Marked '${scheduled.title}' as paid")
+        }
+    }
+
+    fun runOverdueScheduledCheck() {
+        viewModelScope.launch {
+            val posted = container.expenseRepository.processOverdueScheduledTransactions()
+            if (posted > 0) {
+                _snackbarEvents.emit("Auto-posted $posted overdue transaction(s)")
+            }
+        }
+    }
+
+    // Pinned Transactions actions
+    fun savePinnedTransaction(
+        existingId: String?,
+        title: String,
+        amount: Double,
+        type: TransactionType,
+        categoryId: String,
+        accountId: String,
+        toAccountId: String?,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            container.expenseRepository.savePinnedTransaction(
+                existingId, title, amount, type, categoryId, accountId, toAccountId, notes
+            )
+            _snackbarEvents.emit("Pinned template saved")
+        }
+    }
+
+    fun deletePinnedTransaction(id: String) {
+        viewModelScope.launch {
+            container.expenseRepository.deletePinnedTransaction(id)
+            _snackbarEvents.emit("Template unpinned")
+        }
+    }
+
+    fun reorderPinnedTransactions(orderedIds: List<String>) {
+        viewModelScope.launch {
+            container.expenseRepository.reorderPinnedTransactions(orderedIds)
+        }
+    }
+
+    fun quickLogPinnedTransaction(pinned: PinnedTransactionEntity) {
+        viewModelScope.launch {
+            container.expenseRepository.logPinnedTransaction(pinned)
+            _snackbarEvents.emit("Logged '${pinned.title}'")
+        }
+    }
+
+    // Settings mutators — Screen 1: General
+    fun setBiometricLockMode(mode: BiometricLockMode) {
+        viewModelScope.launch { container.settingsRepository.setBiometricLockMode(mode) }
+    }
+
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        viewModelScope.launch { container.settingsRepository.setHapticFeedbackEnabled(enabled) }
+    }
+
+    fun setHomeCardsConfig(order: List<String>, hidden: Set<String>) {
+        viewModelScope.launch { container.settingsRepository.setHomeCardsConfig(order, hidden) }
+    }
+
+    fun setNavTabsConfig(order: List<String>, hidden: Set<String>) {
+        viewModelScope.launch { container.settingsRepository.setNavTabsConfig(order, hidden) }
+    }
+
+    fun setNetWorthWidgetConfig(accountIds: Set<String>, period: WidgetNetWorthPeriod) {
+        viewModelScope.launch {
+            container.settingsRepository.setNetWorthWidgetConfig(accountIds, period)
+            _snackbarEvents.emit("Net Worth widget updated")
+        }
+    }
+
+    fun setCashFlowWidgetConfig(accountIds: Set<String>, period: WidgetCashFlowPeriod) {
+        viewModelScope.launch {
+            container.settingsRepository.setCashFlowWidgetConfig(accountIds, period)
+            _snackbarEvents.emit("Income/Expense widget updated")
+        }
+    }
+
+    fun setBudgetWidgetTarget(targetId: String) {
+        viewModelScope.launch {
+            container.settingsRepository.setBudgetWidgetTarget(targetId)
+            _snackbarEvents.emit("Budget widget updated")
+        }
+    }
+
+    fun setWidgetTheme(theme: WidgetTheme) {
+        viewModelScope.launch {
+            container.settingsRepository.setWidgetTheme(theme)
+            _snackbarEvents.emit("Widget theme applied")
+        }
+    }
+
+    // Settings mutators — Screen 2: Theme & Style
+    fun setAccentColor(option: AccentColorOption) {
+        viewModelScope.launch { container.settingsRepository.setAccentColor(option) }
+    }
+
+    fun setMaterialYouEnabled(enabled: Boolean) {
+        viewModelScope.launch { container.settingsRepository.setMaterialYouEnabled(enabled) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { container.settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setIconStyle(style: IconStyle) {
+        viewModelScope.launch { container.settingsRepository.setIconStyle(style) }
+    }
+
+    fun setCategoryIconPack(pack: CategoryIconPack) {
+        viewModelScope.launch { container.settingsRepository.setCategoryIconPack(pack) }
+    }
+
+    fun setTransactionLayout(
+        density: TransactionDensity,
+        showCategoryBadges: Boolean,
+        showAccountName: Boolean,
+        groupByDate: Boolean
+    ) {
+        viewModelScope.launch {
+            container.settingsRepository.setTransactionLayout(density, showCategoryBadges, showAccountName, groupByDate)
+        }
+    }
+
+    fun setNetTotalStyle(style: NetTotalStyle) {
+        viewModelScope.launch { container.settingsRepository.setNetTotalStyle(style) }
+    }
+
+    fun setProgressBarStyle(style: ProgressBarStyle) {
+        viewModelScope.launch { container.settingsRepository.setProgressBarStyle(style) }
+    }
+
+    fun setAnimationLevel(level: AnimationLevel) {
+        viewModelScope.launch { container.settingsRepository.setAnimationLevel(level) }
+    }
+
+    // Settings mutators — Screen 3: Transactions
+    fun setShowAttachmentsButton(show: Boolean) {
+        viewModelScope.launch { container.settingsRepository.setShowAttachmentsButton(show) }
+    }
+
+    fun setAutoAddTitles(enabled: Boolean) {
+        viewModelScope.launch { container.settingsRepository.setAutoAddTitles(enabled) }
+    }
+
+    fun setInitialInputPrompt(prompt: InitialInputPrompt) {
+        viewModelScope.launch { container.settingsRepository.setInitialInputPrompt(prompt) }
+    }
+
+    fun setAutoPayScheduled(enabled: Boolean) {
+        viewModelScope.launch {
+            container.settingsRepository.setAutoPayScheduled(enabled)
+            if (enabled) {
+                runOverdueScheduledCheck()
+                container.triggerScheduledTransactionWorker()
+            }
+        }
+    }
+
+    fun setScheduledPaidDateMode(mode: ScheduledPaidDateMode) {
+        viewModelScope.launch { container.settingsRepository.setScheduledPaidDateMode(mode) }
+    }
+
+    fun setConfirmAmountMode(mode: ConfirmAmountMode) {
+        viewModelScope.launch { container.settingsRepository.setConfirmAmountMode(mode) }
+    }
+
+    fun setBillRemindersConfig(enabled: Boolean, daysBefore: Int, hour: Int, minute: Int) {
+        viewModelScope.launch {
+            container.settingsRepository.setBillRemindersConfig(enabled, daysBefore, hour, minute)
+            if (enabled) {
+                container.triggerScheduledTransactionWorker()
+            }
+            _snackbarEvents.emit(if (enabled) "Bill reminders enabled" else "Bill reminders disabled")
+        }
+    }
+
+    // Settings mutators — Screen 4: Localization
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch { container.settingsRepository.setAppLanguage(language) }
+    }
+
+    fun setPrimaryCurrency(code: String) {
+        viewModelScope.launch {
+            container.settingsRepository.setPrimaryCurrency(code)
+            _snackbarEvents.emit("Primary currency set to $code")
+        }
+    }
+
+    fun setExchangeRate(code: String, rate: Double) {
+        viewModelScope.launch {
+            container.settingsRepository.setExchangeRate(code, rate)
+            _snackbarEvents.emit("Updated rate for $code")
+        }
+    }
+
+    fun refreshExchangeRatesOnline() {
+        if (_isRefreshingRates.value) return
+        viewModelScope.launch {
+            _isRefreshingRates.value = true
+            val base = container.settingsRepository.getCurrentSettings().primaryCurrencyCode
+            ExchangeRateService.fetchRates(base)
+                .onSuccess { rates ->
+                    container.settingsRepository.setExchangeRates(rates)
+                    _snackbarEvents.emit("Exchange rates refreshed for $base")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit("Rate refresh failed: ${err.message}")
+                }
+            _isRefreshingRates.value = false
+        }
+    }
+
+    fun setDateTimePickerStyle(style: DateTimePickerStyle) {
+        viewModelScope.launch { container.settingsRepository.setDateTimePickerStyle(style) }
+    }
+
+    fun setClockFormat(format: ClockFormat) {
+        viewModelScope.launch { container.settingsRepository.setClockFormat(format) }
+    }
+
+    fun setDateFormatStyle(style: DateFormatStyle) {
+        viewModelScope.launch { container.settingsRepository.setDateFormatStyle(style) }
+    }
+
+    fun setFirstWeekday(weekday: FirstWeekday) {
+        viewModelScope.launch { container.settingsRepository.setFirstWeekday(weekday) }
+    }
+
+    fun setKeypadFormat(layout: KeypadLayout, mathOperatorsEnabled: Boolean) {
+        viewModelScope.launch { container.settingsRepository.setKeypadFormat(layout, mathOperatorsEnabled) }
+    }
+
+    fun setNumberFormatStyle(style: NumberFormatStyle) {
+        viewModelScope.launch { container.settingsRepository.setNumberFormatStyle(style) }
+    }
+
+    // Legacy Preferences & Cloud Sync
     fun updateDisplayName(name: String) {
         viewModelScope.launch {
             container.preferencesRepository.setDisplayName(name)
@@ -367,15 +761,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun updateThemeStyle(style: ThemeStyle) {
-        viewModelScope.launch {
-            container.preferencesRepository.setThemeStyle(style)
-        }
+        viewModelScope.launch { container.preferencesRepository.setThemeStyle(style) }
     }
 
     fun updateAutoSync(enabled: Boolean) {
-        viewModelScope.launch {
-            container.preferencesRepository.setAutoSyncEnabled(enabled)
-        }
+        viewModelScope.launch { container.preferencesRepository.setAutoSyncEnabled(enabled) }
     }
 
     fun signInWithGoogle(activityContext: Context) {
@@ -471,38 +861,33 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         _pendingConsentIntent.value = null
     }
 
+    fun clearImportSummary() {
+        _lastImportSummary.value = null
+    }
+
+    // Export / Import Pipelines
     suspend fun exportJsonBackup(): String = container.cloudSyncManager.exportSnapshotJson()
 
-    suspend fun exportCsvBackup(): String = container.cloudSyncManager.exportTransactionsCsv()
+    suspend fun exportCsvBackup(startMillis: Long? = null, endMillis: Long? = null): String =
+        container.cloudSyncManager.exportTransactionsCsv(startMillis, endMillis)
 
-    fun addWealthItem(
-        name: String,
-        subtitle: String,
-        bucketType: WealthBucketType,
-        iconKey: String,
-        colorHex: Long,
-        initialValue: Double
-    ) {
-        if (name.isBlank()) return
-        viewModelScope.launch {
-            container.wealthRepository.addWealthItem(
-                name = name,
-                subtitle = subtitle,
-                bucketType = bucketType,
-                iconKey = iconKey,
-                colorHex = colorHex,
-                initialMonthKey = _selectedWealthMonthKey.value,
-                initialValue = initialValue
-            )
-            _snackbarEvents.emit("Added '$name' to ${if (bucketType == WealthBucketType.ASSET) "Assets" else "Liabilities"}")
-        }
+    suspend fun exportCashewSqlBackup(): String = container.cloudSyncManager.exportCashewSqlBackup()
+
+    suspend fun exportExternalToolsJson(): String {
+        val snapshot = container.cloudSyncManager.buildSnapshot()
+        val settings = container.settingsRepository.getCurrentSettings()
+        return ExternalDataExporters.exportExternalToolsJson(
+            snapshot = snapshot,
+            settings = settings,
+            monthlyNetWorth = uiState.value.netWorthHistory
+        )
     }
 
     fun importBackupUri(uri: Uri) {
         viewModelScope.launch {
             container.backupImporter.importFromUri(uri)
                 .onSuccess { summary ->
-                    _snackbarEvents.emit(summary.toUserMessage())
+                    _lastImportSummary.value = summary
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit("Import failed: ${err.message}")
@@ -510,16 +895,21 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun importJsonBackup(rawJson: String) {
+    fun importFromGoogleSheetUrl(url: String) {
         viewModelScope.launch {
-            container.cloudSyncManager.importSnapshotJson(rawJson)
-                .onSuccess { count ->
-                    _snackbarEvents.emit("Imported backup ($count transactions merged)")
+            _snackbarEvents.emit("Fetching Google Sheet…")
+            container.backupImporter.importFromGoogleSheetUrl(url)
+                .onSuccess { summary ->
+                    _lastImportSummary.value = summary
                 }
                 .onFailure { err ->
-                    _snackbarEvents.emit("Import failed: ${err.message}")
+                    _snackbarEvents.emit("Sheet import failed: ${err.message}")
                 }
         }
+    }
+
+    fun showMessage(message: String) {
+        viewModelScope.launch { _snackbarEvents.emit(message) }
     }
 
     fun refreshActiveMonth(nowMonthKey: String = DateUtils.currentMonthKey()) {
@@ -527,14 +917,6 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             _activeMonthKey.value = nowMonthKey
         }
     }
-
-    private data class Tuple5<A, B, C, D, E>(
-        val first: A,
-        val second: B,
-        val third: C,
-        val fourth: D,
-        val fifth: E
-    )
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -594,7 +976,6 @@ fun computeMonthlyBudgetAggregation(
         .filter { it.categoryId != null }
         .associateBy({ it.categoryId!! }, { it.limitAmount })
 
-    // Group by normalized category name so duplicate category rows merge into one clean pill
     val categorySummaries = expenseCategories
         .groupBy { normalizeCategoryName(it.name) }
         .values

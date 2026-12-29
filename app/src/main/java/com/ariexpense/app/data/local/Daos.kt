@@ -137,3 +137,48 @@ interface PreferenceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(prefs: List<UserPreferenceEntity>)
 }
+
+@Dao
+interface ScheduledTransactionDao {
+    @Query("SELECT * FROM scheduled_transactions WHERE isDeleted = 0 ORDER BY isActive DESC, nextDueAt ASC")
+    fun observeActive(): Flow<List<ScheduledTransactionEntity>>
+
+    @Query("SELECT * FROM scheduled_transactions")
+    suspend fun getAllIncludingDeleted(): List<ScheduledTransactionEntity>
+
+    @Query("SELECT * FROM scheduled_transactions WHERE isDeleted = 0 AND isActive = 1 AND nextDueAt <= :nowMs ORDER BY nextDueAt ASC")
+    suspend fun getDueActive(nowMs: Long): List<ScheduledTransactionEntity>
+
+    @Query("SELECT * FROM scheduled_transactions WHERE isDeleted = 0 AND isActive = 1 AND nextDueAt BETWEEN :fromMs AND :toMs ORDER BY nextDueAt ASC")
+    suspend fun getUpcomingActive(fromMs: Long, toMs: Long): List<ScheduledTransactionEntity>
+
+    @Query("SELECT * FROM scheduled_transactions WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): ScheduledTransactionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: ScheduledTransactionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<ScheduledTransactionEntity>)
+
+    @Query("UPDATE scheduled_transactions SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+}
+
+@Dao
+interface PinnedTransactionDao {
+    @Query("SELECT * FROM pinned_transactions WHERE isDeleted = 0 ORDER BY sortOrder ASC, title ASC")
+    fun observeActive(): Flow<List<PinnedTransactionEntity>>
+
+    @Query("SELECT * FROM pinned_transactions")
+    suspend fun getAllIncludingDeleted(): List<PinnedTransactionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: PinnedTransactionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<PinnedTransactionEntity>)
+
+    @Query("UPDATE pinned_transactions SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+}

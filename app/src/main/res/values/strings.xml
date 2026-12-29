@@ -3,4 +3,48 @@
     <string name="app_name">AriExpense</string>
     <string name="cloud_sync_folder">AriExpense Backups</string>
     <string name="cloud_sync_file">ariexpense_cloud_sync.json</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_budgets">Budgets</string>
+    <string name="nav_wealth">Wealth</string>
+    <string name="nav_more">More</string>
+
+    <!-- Settings Hub & Sub-screens -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Personalize AriExpense, widgets, sync &amp; backups</string>
+    <string name="settings_general">General</string>
+    <string name="settings_theme_style">Theme &amp; Style</string>
+    <string name="settings_transactions">Transactions</string>
+    <string name="settings_localization">Localization</string>
+    <string name="settings_import_export">Import &amp; Export</string>
+    <string name="settings_about">About AriExpense</string>
+
+    <!-- Common Actions & Labels -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_sync_now">Sync Now</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_sign_in">Sign In</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="label_income">Income</string>
+    <string name="label_expenses">Expenses</string>
+    <string name="label_budget">Budget</string>
+    <string name="label_net_worth">Net Worth</string>
+    <string name="label_assets">Assets</string>
+    <string name="label_liabilities">Liabilities</string>
+
+    <!-- Widgets -->
+    <string name="widget_net_worth_label">AriExpense Net Worth</string>
+    <string name="widget_net_worth_desc">Shows your net worth, assets, liabilities &amp; trend</string>
+    <string name="widget_cash_flow_label">AriExpense Cash Flow</string>
+    <string name="widget_cash_flow_desc">Shows income, expenses &amp; net cash flow</string>
+    <string name="widget_budget_label">AriExpense Budget</string>
+    <string name="widget_budget_desc">Tracks your monthly or category budget progress</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_bills">Scheduled Bill Reminders</string>
+    <string name="notif_channel_bills_desc">Reminders for upcoming recurring &amp; scheduled transactions</string>
 </resources>

@@ -1,13 +1,13 @@
 package com.ariexpense.app.ui.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,29 +17,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ArrowDropUp
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MedicalServices
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.PieChart
-import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.ShoppingBasket
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,38 +36,29 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ariexpense.app.data.settings.AnimationLevel
+import com.ariexpense.app.data.settings.CategoryIconPack
+import com.ariexpense.app.data.settings.IconStyle
+import com.ariexpense.app.data.settings.NetTotalStyle
+import com.ariexpense.app.data.settings.ProgressBarStyle
 import com.ariexpense.app.ui.theme.ExpressiveRadii
+import com.ariexpense.app.ui.theme.LocalAppSettings
+import com.ariexpense.app.ui.theme.floatSpringSpec
+import com.ariexpense.app.util.CurrencyFormatConfig
 import com.ariexpense.app.util.CurrencyFormatter
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-fun iconForKey(key: String): ImageVector = when (key) {
-    "restaurant" -> Icons.Rounded.Restaurant
-    "shopping_basket" -> Icons.Rounded.ShoppingBasket
-    "home" -> Icons.Rounded.Home
-    "directions_car" -> Icons.Rounded.DirectionsCar
-    "shopping_bag" -> Icons.Rounded.ShoppingBag
-    "movie" -> Icons.Rounded.Movie
-    "medical_services" -> Icons.Rounded.MedicalServices
-    "payments" -> Icons.Rounded.Payments
-    "swap_horiz" -> Icons.Rounded.SwapHoriz
-    "savings" -> Icons.Rounded.Savings
-    "account_balance" -> Icons.Rounded.AccountBalance
-    "trending_up" -> Icons.Rounded.TrendingUp
-    "pie_chart" -> Icons.Rounded.PieChart
-    "shield" -> Icons.Rounded.Shield
-    "workspace_premium" -> Icons.Rounded.WorkspacePremium
-    "credit_card" -> Icons.Rounded.CreditCard
-    "receipt_long" -> Icons.Rounded.ReceiptLong
-    else -> Icons.Rounded.Payments
-}
+fun iconForKey(key: String, style: IconStyle = IconStyle.ROUNDED): ImageVector =
+    IconProvider.iconFor(key, style)
 
 /**
  * Hero card with Material 3 Expressive scalloped organic geometric decorations.
@@ -125,7 +98,6 @@ fun ScallopedHeroCard(
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
-                // Top-right organic scalloped flower decoration
                 val scallopCenter = Offset(w * 0.93f, h * 0.18f)
                 val lobes = 8
                 val baseRadius = minOf(w, h) * 0.34f
@@ -141,7 +113,6 @@ fun ScallopedHeroCard(
                 path.close()
                 drawPath(path = path, color = accentColor.copy(alpha = 0.08f))
 
-                // Subtle bottom-left organic orb
                 drawCircle(
                     color = accentColor.copy(alpha = 0.05f),
                     radius = minOf(w, h) * 0.36f,
@@ -161,27 +132,87 @@ fun ScallopedHeroCard(
 @Composable
 fun AnimatedCurrencyText(
     amount: Double,
-    showDecimals: Boolean = false,
+    showDecimals: Boolean? = null,
     showSign: Boolean = false,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.displayMedium,
+    style: TextStyle = MaterialTheme.typography.displayMedium,
     color: Color = MaterialTheme.colorScheme.onSurface,
     modifier: Modifier = Modifier
 ) {
-    val animated by animateFloatAsState(
-        targetValue = amount.toFloat(),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "currency_anim"
-    )
+    val settings = LocalAppSettings.current
+    val config = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
+    val displayValue = if (settings.animationLevel == AnimationLevel.NONE) {
+        amount
+    } else {
+        val animated by animateFloatAsState(
+            targetValue = amount.toFloat(),
+            animationSpec = settings.floatSpringSpec(),
+            label = "currency_anim"
+        )
+        animated.toDouble()
+    }
     Text(
-        text = CurrencyFormatter.formatInr(animated.toDouble(), showDecimals = showDecimals, showSign = showSign),
+        text = CurrencyFormatter.formatAmount(
+            amount = displayValue,
+            config = config,
+            showDecimals = showDecimals,
+            showSign = showSign
+        ),
         style = style,
         color = color,
         maxLines = 1,
         modifier = modifier
     )
+}
+
+@Composable
+fun NetTotalDisplay(
+    text: String,
+    isPositive: Boolean,
+    positiveColor: Color,
+    negativeColor: Color,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    modifier: Modifier = Modifier
+) {
+    val netStyle = LocalAppSettings.current.netTotalStyle
+    val semanticColor = if (isPositive) positiveColor else negativeColor
+    when (netStyle) {
+        NetTotalStyle.COLORFUL -> {
+            Text(
+                text = text,
+                style = style,
+                color = semanticColor,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = modifier
+            )
+        }
+        NetTotalStyle.MONOCHROME -> {
+            Text(
+                text = text,
+                style = style,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = modifier
+            )
+        }
+        NetTotalStyle.BADGE_PILL -> {
+            Surface(
+                modifier = modifier,
+                shape = RoundedCornerShape(ExpressiveRadii.Pill),
+                color = semanticColor.copy(alpha = 0.16f)
+            ) {
+                Text(
+                    text = text,
+                    style = style,
+                    color = semanticColor,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -192,11 +223,24 @@ fun TrendPillBadge(
     negativeColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val tint = if (isPositive) positiveColor else negativeColor
+    val netStyle = LocalAppSettings.current.netTotalStyle
+    val tint = if (netStyle == NetTotalStyle.MONOCHROME) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else if (isPositive) {
+        positiveColor
+    } else {
+        negativeColor
+    }
+    val containerColor = if (netStyle == NetTotalStyle.COLORFUL) {
+        Color.Transparent
+    } else {
+        tint.copy(alpha = 0.16f)
+    }
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(ExpressiveRadii.Pill),
-        color = tint.copy(alpha = 0.16f)
+        color = containerColor
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -218,8 +262,93 @@ fun TrendPillBadge(
     }
 }
 
+@Composable
+fun ExpressiveProgressBar(
+    ratio: Float,
+    barColor: Color,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    styleOverride: ProgressBarStyle? = null,
+    heightOverride: Dp? = null,
+    modifier: Modifier = Modifier
+) {
+    val settings = LocalAppSettings.current
+    val style = styleOverride ?: settings.progressBarStyle
+    val target = ratio.coerceIn(0f, 1f)
+    val animatedRatio = if (settings.animationLevel == AnimationLevel.NONE) {
+        target
+    } else {
+        val state by animateFloatAsState(
+            targetValue = target,
+            animationSpec = settings.floatSpringSpec(),
+            label = "expr_progress"
+        )
+        state
+    }
+
+    when (style) {
+        ProgressBarStyle.SIMPLE -> {
+            val h = heightOverride ?: 6.dp
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .height(h)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(trackColor)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedRatio.coerceAtLeast(if (ratio > 0f) 0.03f else 0f))
+                        .height(h)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(barColor)
+                )
+            }
+        }
+        ProgressBarStyle.THICK_PILL -> {
+            val h = heightOverride ?: 14.dp
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .height(h)
+                    .clip(RoundedCornerShape(ExpressiveRadii.Pill))
+                    .background(trackColor)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedRatio.coerceAtLeast(if (ratio > 0f) 0.04f else 0f))
+                        .height(h)
+                        .clip(RoundedCornerShape(ExpressiveRadii.Pill))
+                        .background(barColor)
+                )
+            }
+        }
+        ProgressBarStyle.SEGMENTED -> {
+            val h = heightOverride ?: 12.dp
+            val segments = 12
+            val activeSegments = (animatedRatio * segments).roundToInt()
+            Row(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .height(h),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                repeat(segments) { idx ->
+                    val filled = idx < activeSegments || (idx == 0 && ratio > 0f)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (filled) barColor else trackColor)
+                    )
+                }
+            }
+        }
+    }
+}
+
 /**
- * Thick pill-shaped budget progress bar with a floating "Today" marker pill.
+ * Budget progress bar with a floating "Today" marker pill honoring ProgressBarStyle & AnimationLevel.
  */
 @Composable
 fun BudgetCycleProgressBar(
@@ -231,16 +360,16 @@ fun BudgetCycleProgressBar(
     trackColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val animatedSpend by animateFloatAsState(
-        targetValue = spendRatio.coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow),
-        label = "budget_progress"
-    )
+    val settings = LocalAppSettings.current
     val clampedToday = todayRatio.coerceIn(0.05f, 0.95f)
+    val barHeight = when (settings.progressBarStyle) {
+        ProgressBarStyle.SIMPLE -> 8.dp
+        ProgressBarStyle.THICK_PILL -> 18.dp
+        ProgressBarStyle.SEGMENTED -> 14.dp
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Floating Today pill marker aligned above bar
-        androidx.compose.foundation.layout.BoxWithConstraints(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(22.dp)
@@ -262,22 +391,17 @@ fun BudgetCycleProgressBar(
             }
         }
         Spacer(Modifier.height(4.dp))
-        // Thick pill progress bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(18.dp)
-                .clip(RoundedCornerShape(ExpressiveRadii.Pill))
-                .background(trackColor)
+                .height(barHeight)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(animatedSpend.coerceAtLeast(if (spendRatio > 0f) 0.04f else 0f))
-                    .height(18.dp)
-                    .clip(RoundedCornerShape(ExpressiveRadii.Pill))
-                    .background(barColor)
+            ExpressiveProgressBar(
+                ratio = spendRatio,
+                barColor = barColor,
+                trackColor = trackColor,
+                heightOverride = barHeight
             )
-            // Vertical Today marker line inside bar
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val x = size.width * clampedToday
                 drawLine(
@@ -319,19 +443,53 @@ fun CategoryIconBadge(
     tint: Color,
     size: Dp = 44.dp,
     iconSize: Dp = 22.dp,
+    iconPackOverride: CategoryIconPack? = null,
+    iconStyleOverride: IconStyle? = null,
     modifier: Modifier = Modifier
 ) {
+    val settings = LocalAppSettings.current
+    val pack = iconPackOverride ?: settings.categoryIconPack
+    val iconStyle = iconStyleOverride ?: settings.iconStyle
+
+    val shape = when (pack) {
+        CategoryIconPack.MATERIAL_EXPRESSIVE -> CircleShape
+        CategoryIconPack.MINIMAL_LINE -> RoundedCornerShape(14.dp)
+        CategoryIconPack.VIBRANT_FILLED -> RoundedCornerShape(16.dp)
+    }
+    val bgColor = when (pack) {
+        CategoryIconPack.MATERIAL_EXPRESSIVE -> tint.copy(alpha = 0.16f)
+        CategoryIconPack.MINIMAL_LINE -> Color.Transparent
+        CategoryIconPack.VIBRANT_FILLED -> tint
+    }
+    val fgColor = when (pack) {
+        CategoryIconPack.MATERIAL_EXPRESSIVE -> tint
+        CategoryIconPack.MINIMAL_LINE -> tint
+        CategoryIconPack.VIBRANT_FILLED -> Color(0xFF0D0F14)
+    }
+    val effectiveStyle = if (pack == CategoryIconPack.MINIMAL_LINE && iconStyleOverride == null) {
+        IconStyle.OUTLINED
+    } else {
+        iconStyle
+    }
+
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(tint.copy(alpha = 0.16f)),
+            .clip(shape)
+            .background(bgColor)
+            .then(
+                if (pack == CategoryIconPack.MINIMAL_LINE) {
+                    Modifier.border(1.25.dp, tint.copy(alpha = 0.55f), shape)
+                } else {
+                    Modifier
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = iconForKey(iconKey),
+            imageVector = IconProvider.iconFor(iconKey, effectiveStyle),
             contentDescription = null,
-            tint = tint,
+            tint = fgColor,
             modifier = Modifier.size(iconSize)
         )
     }
@@ -367,7 +525,6 @@ fun SyncAvatarChip(
                 fontWeight = FontWeight.Bold
             )
         }
-        // Sync status indicator dot
         val dotColor = when {
             isSyncing -> Color(0xFFF6D096)
             isSignedIn -> Color(0xFFA7D8A4)

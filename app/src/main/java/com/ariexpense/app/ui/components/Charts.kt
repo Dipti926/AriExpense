@@ -2,7 +2,6 @@ package com.ariexpense.app.ui.components
 
 import android.graphics.Paint
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,18 +36,23 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ariexpense.app.data.model.CategorySpendingSummary
 import com.ariexpense.app.data.model.ChartPoint
+import com.ariexpense.app.data.settings.AnimationLevel
 import com.ariexpense.app.ui.theme.ExpressiveRadii
+import com.ariexpense.app.ui.theme.LocalAppSettings
+import com.ariexpense.app.ui.theme.floatSpringSpec
+import com.ariexpense.app.util.CurrencyFormatConfig
 import com.ariexpense.app.util.CurrencyFormatter
 import kotlin.math.max
 
 /**
- * Smooth gradient area line chart with dashed horizontal gridlines and compact INR axis labels.
+ * Smooth gradient area line chart with dashed horizontal gridlines and compact active currency labels.
  */
 @Composable
 fun CashFlowAreaChart(
@@ -57,6 +62,9 @@ fun CashFlowAreaChart(
     labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier: Modifier = Modifier
 ) {
+    val settings = LocalAppSettings.current
+    val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
+
     if (points.size < 2) {
         Box(
             modifier = modifier
@@ -71,6 +79,21 @@ fun CashFlowAreaChart(
             )
         }
         return
+    }
+
+    var revealed by remember { mutableStateOf(settings.animationLevel == AnimationLevel.NONE) }
+    LaunchedEffect(points.size, settings.animationLevel) {
+        revealed = true
+    }
+    val revealProgress = if (settings.animationLevel == AnimationLevel.NONE) {
+        1f
+    } else {
+        val anim by animateFloatAsState(
+            targetValue = if (revealed) 1f else 0f,
+            animationSpec = settings.floatSpringSpec(),
+            label = "chart_reveal"
+        )
+        anim
     }
 
     val minVal = points.minOf { it.value }
@@ -106,7 +129,6 @@ fun CashFlowAreaChart(
             textAlign = Paint.Align.CENTER
         }
 
-        // Draw 4 dashed horizontal gridlines + compact INR labels
         val gridSteps = 3
         for (i in 0..gridSteps) {
             val fraction = i.toFloat() / gridSteps
@@ -120,7 +142,7 @@ fun CashFlowAreaChart(
                 pathEffect = dashEffect
             )
             drawContext.canvas.nativeCanvas.drawText(
-                CurrencyFormatter.formatCompact(tickVal),
+                CurrencyFormatter.formatCompactAmount(tickVal, currCfg),
                 leftPad - 16f,
                 y + 9f,
                 labelPaint
@@ -134,7 +156,6 @@ fun CashFlowAreaChart(
             Offset(x, y)
         }
 
-        // Smooth cubic bezier path
         val linePath = Path().apply {
             moveTo(coords.first().x, coords.first().y)
             for (i in 0 until coords.size - 1) {
@@ -152,27 +173,28 @@ fun CashFlowAreaChart(
             close()
         }
 
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(lineColor.copy(alpha = 0.32f), lineColor.copy(alpha = 0.01f)),
-                startY = topPad,
-                endY = topPad + chartH
+        clipRect(right = leftPad + chartW * revealProgress.coerceIn(0f, 1f) + 20f) {
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(lineColor.copy(alpha = 0.32f), lineColor.copy(alpha = 0.01f)),
+                    startY = topPad,
+                    endY = topPad + chartH
+                )
             )
-        )
+            drawPath(
+                path = linePath,
+                color = lineColor,
+                style = Stroke(width = 6f, cap = StrokeCap.Round)
+            )
+        }
 
-        drawPath(
-            path = linePath,
-            color = lineColor,
-            style = Stroke(width = 6f, cap = StrokeCap.Round)
-        )
+        if (revealProgress > 0.9f) {
+            val last = coords.last()
+            drawCircle(color = lineColor.copy(alpha = 0.28f), radius = 16f, center = last)
+            drawCircle(color = lineColor, radius = 8f, center = last)
+        }
 
-        // End point highlight
-        val last = coords.last()
-        drawCircle(color = lineColor.copy(alpha = 0.28f), radius = 16f, center = last)
-        drawCircle(color = lineColor, radius = 8f, center = last)
-
-        // X-axis sparse labels
         val labelIndices = listOf(0, points.size / 3, (points.size * 2) / 3, points.size - 1).distinct()
         labelIndices.forEach { idx ->
             val label = if (idx == points.size - 1) "Today" else points[idx].label
@@ -197,12 +219,20 @@ fun AssetsLiabilitiesRatioBar(
     liabilityColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val settings = LocalAppSettings.current
+    val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
     val total = max(assets + liabilities, 1.0)
-    val assetRatio by animateFloatAsState(
-        targetValue = (assets / total).toFloat().coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.8f),
-        label = "asset_ratio"
-    )
+    val targetRatio = (assets / total).toFloat().coerceIn(0f, 1f)
+    val assetRatio = if (settings.animationLevel == AnimationLevel.NONE) {
+        targetRatio
+    } else {
+        val anim by animateFloatAsState(
+            targetValue = targetRatio,
+            animationSpec = settings.floatSpringSpec(),
+            label = "asset_ratio"
+        )
+        anim
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -245,7 +275,7 @@ fun AssetsLiabilitiesRatioBar(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "Assets ${CurrencyFormatter.formatCompact(assets)}",
+                    text = "Assets ${CurrencyFormatter.formatCompactAmount(assets, currCfg)}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -259,7 +289,7 @@ fun AssetsLiabilitiesRatioBar(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "Liabilities ${CurrencyFormatter.formatCompact(liabilities)}",
+                    text = "Liabilities ${CurrencyFormatter.formatCompactAmount(liabilities, currCfg)}",
                     style = MaterialTheme.typography.labelLarge,
                     color = liabilityColor
                 )
@@ -276,6 +306,8 @@ fun ExpenseDonutChart(
     summaries: List<CategorySpendingSummary>,
     modifier: Modifier = Modifier
 ) {
+    val settings = LocalAppSettings.current
+    val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
     val active = summaries.filter { it.spent > 0.0 }.sortedByDescending { it.spent }
     val total = active.sumOf { it.spent }
     var selectedId by remember { mutableStateOf<String?>(null) }
@@ -323,7 +355,7 @@ fun ExpenseDonutChart(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = CurrencyFormatter.formatCompact(selected?.spent ?: total),
+                    text = CurrencyFormatter.formatCompactAmount(selected?.spent ?: total, currCfg),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -381,7 +413,7 @@ fun ExpenseDonutChart(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = "${String.format("%.0f", pct)}% • ${CurrencyFormatter.formatCompact(item.spent)}",
+                                    text = "${String.format("%.0f", pct)}% • ${CurrencyFormatter.formatCompactAmount(item.spent, currCfg)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -397,7 +429,7 @@ fun ExpenseDonutChart(
 }
 
 /**
- * Semi-circular monthly savings rate gauge for the Insights screen.
+ * Semi-circular monthly savings rate gauge.
  */
 @Composable
 fun SavingsRateGauge(
@@ -406,12 +438,19 @@ fun SavingsRateGauge(
     negativeColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val settings = LocalAppSettings.current
     val clamped = savingsRatePercent.coerceIn(0.0, 100.0)
-    val animatedSweep by animateFloatAsState(
-        targetValue = (clamped / 100.0 * 180.0).toFloat(),
-        animationSpec = spring(dampingRatio = 0.8f),
-        label = "savings_gauge"
-    )
+    val targetSweep = (clamped / 100.0 * 180.0).toFloat()
+    val animatedSweep = if (settings.animationLevel == AnimationLevel.NONE) {
+        targetSweep
+    } else {
+        val anim by animateFloatAsState(
+            targetValue = targetSweep,
+            animationSpec = settings.floatSpringSpec(),
+            label = "savings_gauge"
+        )
+        anim
+    }
     val displayColor = if (savingsRatePercent >= 0) accentColor else negativeColor
 
     Box(

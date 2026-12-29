@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,14 +31,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ariexpense.app.R
 import com.ariexpense.app.data.model.WealthItemWithDelta
 import com.ariexpense.app.ui.components.AnimatedCurrencyText
 import com.ariexpense.app.ui.components.AssetsLiabilitiesRatioBar
 import com.ariexpense.app.ui.components.CategoryIconBadge
+import com.ariexpense.app.ui.components.NetTotalDisplay
 import com.ariexpense.app.ui.components.ScallopedHeroCard
 import com.ariexpense.app.ui.components.TrendPillBadge
 import com.ariexpense.app.ui.state.MainUiState
@@ -45,7 +47,10 @@ import com.ariexpense.app.ui.theme.AmberPrimary
 import com.ariexpense.app.ui.theme.CharcoalContainer
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
+import com.ariexpense.app.ui.theme.LocalAppSettings
+import com.ariexpense.app.ui.theme.LocalAriHaptics
 import com.ariexpense.app.ui.theme.SageBright
+import com.ariexpense.app.util.CurrencyFormatConfig
 import com.ariexpense.app.util.CurrencyFormatter
 import com.ariexpense.app.util.DateUtils
 import kotlin.math.abs
@@ -58,7 +63,9 @@ fun WealthScreen(
     onAddWealthItemClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val haptics = LocalHapticFeedback.current
+    val settings = LocalAppSettings.current
+    val haptics = LocalAriHaptics.current
+    val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
     val monthUpper = DateUtils.formatMonthLabel(state.selectedWealthMonthKey, uppercase = true)
     val monthDisplay = DateUtils.formatMonthLabel(state.selectedWealthMonthKey, uppercase = false)
     val prevMonthShort = DateUtils.formatShortMonthLabel(
@@ -83,7 +90,7 @@ fun WealthScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Wealth & Balance",
+                            text = stringResource(R.string.nav_wealth),
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -97,8 +104,11 @@ fun WealthScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = onAddWealthItemClick,
+                    FilledTonalButton(
+                        onClick = {
+                            haptics.tap()
+                            onAddWealthItemClick()
+                        },
                         shape = RoundedCornerShape(ExpressiveRadii.Pill)
                     ) {
                         Text("+ Add", fontWeight = FontWeight.Bold)
@@ -106,7 +116,7 @@ fun WealthScreen(
                 }
             }
 
-            // 1. Hero Net Worth Card (Warm Amber aesthetic)
+            // 1. Hero Net Worth Card
             item {
                 ScallopedHeroCard(
                     accentColor = AmberPrimary,
@@ -114,7 +124,7 @@ fun WealthScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "NET WORTH • $monthUpper",
+                            text = "${stringResource(R.string.label_net_worth).uppercase()} • $monthUpper",
                             style = MaterialTheme.typography.labelLarge,
                             color = AmberPrimary,
                             fontWeight = FontWeight.Bold
@@ -133,7 +143,7 @@ fun WealthScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TrendPillBadge(
-                                text = CurrencyFormatter.formatCompact(abs(state.netWorthDelta)),
+                                text = CurrencyFormatter.formatCompactAmount(abs(state.netWorthDelta), currCfg),
                                 isPositive = isPositive,
                                 positiveColor = SageBright,
                                 negativeColor = CoralPrimary
@@ -164,7 +174,7 @@ fun WealthScreen(
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
-                            text = "Assets vs Liabilities",
+                            text = "${stringResource(R.string.label_assets)} vs ${stringResource(R.string.label_liabilities)}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -182,7 +192,7 @@ fun WealthScreen(
             // 3. Assets 2-Column Grid
             item {
                 Text(
-                    text = "Assets",
+                    text = stringResource(R.string.label_assets),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = AmberPrimary
@@ -219,8 +229,9 @@ fun WealthScreen(
                                 WealthGridCard(
                                     item = item,
                                     isLiability = false,
+                                    currCfg = currCfg,
                                     onClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.tap()
                                         onWealthItemClick(item)
                                     },
                                     modifier = Modifier.weight(1f)
@@ -236,7 +247,7 @@ fun WealthScreen(
             item {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Liabilities",
+                    text = stringResource(R.string.label_liabilities),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = CoralPrimary
@@ -270,7 +281,7 @@ fun WealthScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(ExpressiveRadii.GridTile))
                             .clickable {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.tap()
                                 onWealthItemClick(item)
                             }
                     ) {
@@ -300,17 +311,19 @@ fun WealthScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = CurrencyFormatter.formatInr(item.currentValue),
+                                    text = CurrencyFormatter.formatAmount(item.currentValue, currCfg, showDecimals = false),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = CoralPrimary
                                 )
                                 val deltaText = if (item.delta == 0.0) "No change"
-                                else "${if (item.delta > 0) "+" else "-"}${CurrencyFormatter.formatCompact(abs(item.delta))}"
-                                Text(
+                                else "${if (item.delta > 0) "+" else "-"}${CurrencyFormatter.formatCompactAmount(abs(item.delta), currCfg)}"
+                                NetTotalDisplay(
                                     text = deltaText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (item.delta <= 0) SageBright else CoralPrimary
+                                    isPositive = item.delta <= 0,
+                                    positiveColor = SageBright,
+                                    negativeColor = CoralPrimary,
+                                    style = MaterialTheme.typography.labelSmall
                                 )
                             }
                         }
@@ -319,7 +332,7 @@ fun WealthScreen(
             }
         }
 
-        // 5. Floating Month Selector Pill centered above the bottom nav bar
+        // 5. Floating Month Selector Pill
         Surface(
             shape = RoundedCornerShape(ExpressiveRadii.Pill),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -335,7 +348,7 @@ fun WealthScreen(
             ) {
                 IconButton(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.tick()
                         onShiftMonth(-1)
                     },
                     modifier = Modifier.size(38.dp)
@@ -366,7 +379,7 @@ fun WealthScreen(
                 }
                 IconButton(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.tick()
                         onShiftMonth(1)
                     },
                     modifier = Modifier.size(38.dp)
@@ -386,6 +399,7 @@ fun WealthScreen(
 private fun WealthGridCard(
     item: WealthItemWithDelta,
     isLiability: Boolean,
+    currCfg: CurrencyFormatConfig,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -411,7 +425,7 @@ private fun WealthGridCard(
                 CategoryIconBadge(iconKey = item.iconKey, tint = tint, size = 38.dp, iconSize = 20.dp)
                 if (item.delta != 0.0) {
                     TrendPillBadge(
-                        text = "${if (positiveDelta) "+" else "-"}${CurrencyFormatter.formatCompact(abs(item.delta))}",
+                        text = "${if (positiveDelta) "+" else "-"}${CurrencyFormatter.formatCompactAmount(abs(item.delta), currCfg)}",
                         isPositive = positiveDelta,
                         positiveColor = SageBright,
                         negativeColor = CoralPrimary
@@ -433,7 +447,7 @@ private fun WealthGridCard(
                 )
             }
             Text(
-                text = CurrencyFormatter.formatInr(item.currentValue),
+                text = CurrencyFormatter.formatAmount(item.currentValue, currCfg, showDecimals = false),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,

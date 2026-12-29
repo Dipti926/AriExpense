@@ -1,5 +1,9 @@
 package com.ariexpense.app.util
 
+import com.ariexpense.app.data.settings.ClockFormat
+import com.ariexpense.app.data.settings.DateFormatStyle
+import com.ariexpense.app.data.settings.FirstWeekday
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -7,16 +11,34 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
 import java.util.Locale
+
+data class DateTimeConfig(
+    val dateFormatStyle: DateFormatStyle = DateFormatStyle.RELATIVE_LONG,
+    val clockFormat: ClockFormat = ClockFormat.SYSTEM,
+    val firstWeekday: FirstWeekday = FirstWeekday.DEFAULT,
+    val isSystem24Hour: Boolean = false
+)
 
 object DateUtils {
     private val zone: ZoneId = ZoneId.systemDefault()
     private val monthYearFormatter = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
     private val shortMonthYearFormatter = DateTimeFormatter.ofPattern("MMM ''yy", Locale.ENGLISH)
     private val dayMonthFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-    private val dateHeaderFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH)
-    private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
     private val syncTimeFormatter = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
+
+    private val longMonthDayFormatter = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH)
+    private val longMonthDayYearFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
+    private val dmyShortFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+    private val slashDmyFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ENGLISH)
+    private val isoYmdFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ENGLISH)
+    private val time12Formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+    private val time24Formatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+
+    @Volatile
+    var activeDateTimeConfig: DateTimeConfig = DateTimeConfig()
 
     fun greetingForNow(): String {
         return when (LocalTime.now().hour) {
@@ -27,7 +49,7 @@ object DateUtils {
         }
     }
 
-    fun currentMonthKey(): String = YearMonth.now().toString() // e.g., "2026-12"
+    fun currentMonthKey(): String = YearMonth.now().toString()
 
     fun monthKeyOf(epochMillis: Long): String {
         val date = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
@@ -75,28 +97,108 @@ object DateUtils {
         }.coerceIn(0f, 1f)
     }
 
-    fun relativeDateHeader(epochMillis: Long): String {
-        val date = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
-        val today = LocalDate.now()
-        return when (date) {
-            today -> "Today"
-            today.minusDays(1) -> "Yesterday"
-            else -> date.format(dateHeaderFormatter)
+    fun formatDate(
+        epochMillis: Long,
+        config: DateTimeConfig = activeDateTimeConfig,
+        zoneId: ZoneId = zone
+    ): String {
+        val date = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
+        return formatLocalDate(date, config.dateFormatStyle)
+    }
+
+    fun formatLocalDate(date: LocalDate, style: DateFormatStyle): String {
+        return when (style) {
+            DateFormatStyle.RELATIVE_LONG -> date.format(longMonthDayYearFormatter)
+            DateFormatStyle.DAY_MONTH_YEAR -> date.format(dmyShortFormatter)
+            DateFormatStyle.SLASH_DMY -> date.format(slashDmyFormatter)
+            DateFormatStyle.ISO_YMD -> date.format(isoYmdFormatter)
         }
     }
 
-    fun formatTime(epochMillis: Long): String {
-        return Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalTime().format(timeFormatter)
+    fun formatDateHeader(
+        epochMillis: Long,
+        config: DateTimeConfig = activeDateTimeConfig,
+        today: LocalDate = LocalDate.now(),
+        zoneId: ZoneId = zone
+    ): String {
+        val date = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
+        return when (config.dateFormatStyle) {
+            DateFormatStyle.RELATIVE_LONG -> when (date) {
+                today -> "Today, ${date.format(longMonthDayFormatter)}"
+                today.minusDays(1) -> "Yesterday, ${date.format(longMonthDayFormatter)}"
+                else -> date.format(longMonthDayYearFormatter)
+            }
+            DateFormatStyle.DAY_MONTH_YEAR -> date.format(dmyShortFormatter)
+            DateFormatStyle.SLASH_DMY -> date.format(slashDmyFormatter)
+            DateFormatStyle.ISO_YMD -> date.format(isoYmdFormatter)
+        }
+    }
+
+    fun relativeDateHeader(epochMillis: Long): String = formatDateHeader(epochMillis)
+
+    fun is24HourEffective(config: DateTimeConfig = activeDateTimeConfig): Boolean {
+        return when (config.clockFormat) {
+            ClockFormat.HOUR_24 -> true
+            ClockFormat.HOUR_12 -> false
+            ClockFormat.SYSTEM -> config.isSystem24Hour
+        }
+    }
+
+    fun formatTime(
+        epochMillis: Long,
+        config: DateTimeConfig = activeDateTimeConfig,
+        zoneId: ZoneId = zone
+    ): String {
+        val formatter = if (is24HourEffective(config)) time24Formatter else time12Formatter
+        return Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalTime().format(formatter)
+    }
+
+    fun formatHourMinute(
+        hour: Int,
+        minute: Int,
+        config: DateTimeConfig = activeDateTimeConfig
+    ): String {
+        val formatter = if (is24HourEffective(config)) time24Formatter else time12Formatter
+        return LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59)).format(formatter)
+    }
+
+    fun firstDayOfWeek(
+        firstWeekday: FirstWeekday = activeDateTimeConfig.firstWeekday,
+        locale: Locale = Locale.getDefault()
+    ): DayOfWeek {
+        return when (firstWeekday) {
+            FirstWeekday.MONDAY -> DayOfWeek.MONDAY
+            FirstWeekday.SUNDAY -> DayOfWeek.SUNDAY
+            FirstWeekday.SATURDAY -> DayOfWeek.SATURDAY
+            FirstWeekday.DEFAULT -> WeekFields.of(locale).firstDayOfWeek
+        }
+    }
+
+    fun startOfCurrentWeekMillis(
+        firstWeekday: FirstWeekday = activeDateTimeConfig.firstWeekday,
+        today: LocalDate = LocalDate.now(),
+        zoneId: ZoneId = zone
+    ): Long {
+        val dow = firstDayOfWeek(firstWeekday)
+        val startDay = today.with(TemporalAdjusters.previousOrSame(dow))
+        return startDay.atStartOfDay(zoneId).toInstant().toEpochMilli()
     }
 
     fun formatDayMonth(epochMillis: Long): String {
         return Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate().format(dayMonthFormatter)
     }
 
-    fun formatSyncTimestamp(epochMillis: Long?): String {
+    fun formatSyncTimestamp(
+        epochMillis: Long?,
+        config: DateTimeConfig = activeDateTimeConfig
+    ): String {
         if (epochMillis == null || epochMillis <= 0L) return "Never synced"
         val dt = LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), zone)
-        return dt.format(syncTimeFormatter)
+        return if (is24HourEffective(config)) {
+            dt.format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH))
+        } else {
+            dt.format(syncTimeFormatter)
+        }
     }
 
     fun daysAgoMillis(daysAgo: Int, hour: Int = 12, minute: Int = 0): Long {
@@ -109,7 +211,6 @@ object DateUtils {
         return ym.atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
     }
 
-    /** Exclusive upper bound: start of the first day of the next month. */
     fun endOfMonthMillisExclusive(monthKey: String, zoneId: ZoneId = ZoneId.systemDefault()): Long {
         val ym = parseYearMonth(monthKey)
         return ym.plusMonths(1).atDay(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
@@ -129,7 +230,7 @@ object DateUtils {
         return endOfMonthMillisExclusive(monthKey, zoneId) - 1L
     }
 
-    fun toLocalDate(epochMillis: Long): LocalDate {
-        return Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    fun toLocalDate(epochMillis: Long, zoneId: ZoneId = ZoneId.systemDefault()): LocalDate {
+        return Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
     }
 }

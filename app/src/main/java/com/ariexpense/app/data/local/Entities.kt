@@ -49,6 +49,44 @@ data class TransactionEntity(
     val toAccountId: String? = null,
     val timestamp: Long,
     val notes: String = "",
+    val attachmentUri: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
+)
+
+@Entity(
+    tableName = "scheduled_transactions",
+    indices = [Index(value = ["nextDueAt"])]
+)
+data class ScheduledTransactionEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val amount: Double,
+    val type: String, // EXPENSE, INCOME, TRANSFER, SAVINGS
+    val categoryId: String,
+    val accountId: String,
+    val toAccountId: String? = null,
+    val nextDueAt: Long,
+    val recurrence: String, // ONCE, DAILY, WEEKLY, MONTHLY, YEARLY
+    val isVariableAmount: Boolean = false,
+    val notes: String = "",
+    val isActive: Boolean = true,
+    val lastPaidAt: Long? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
+)
+
+@Entity(tableName = "pinned_transactions")
+data class PinnedTransactionEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val amount: Double,
+    val type: String, // EXPENSE, INCOME, TRANSFER, SAVINGS
+    val categoryId: String,
+    val accountId: String,
+    val toAccountId: String? = null,
+    val notes: String = "",
+    val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
 )

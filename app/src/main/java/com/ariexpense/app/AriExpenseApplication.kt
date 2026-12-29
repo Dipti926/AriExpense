@@ -1,23 +1,24 @@
 package com.ariexpense.app
 
 import android.app.Application
+import com.ariexpense.app.data.sync.ScheduledTransactionWorker
 import com.ariexpense.app.di.AppContainer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import com.ariexpense.app.widget.WidgetUpdater
 import kotlinx.coroutines.launch
 
 class AriExpenseApplication : Application() {
     lateinit var container: AppContainer
         private set
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        appScope.launch {
+        ScheduledTransactionWorker.ensureChannel(this)
+        ScheduledTransactionWorker.schedulePeriodic(this)
+        container.applicationScope.launch {
             container.ensureSeeded()
+            container.runStartupScheduledCheck()
+            WidgetUpdater.refreshAll(this@AriExpenseApplication)
         }
     }
 }

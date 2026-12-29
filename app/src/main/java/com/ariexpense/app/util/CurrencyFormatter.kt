@@ -1,21 +1,28 @@
 package com.ariexpense.app.util
 
+import com.ariexpense.app.data.settings.NumberFormatStyle
+import com.ariexpense.app.data.settings.SupportedCurrencies
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
 
+data class CurrencyFormatConfig(
+    val currencyCode: String = "INR",
+    val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.INDIAN_GROUPED
+) {
+    val symbol: String get() = SupportedCurrencies.find(currencyCode).symbol
+}
+
 /**
- * Strict Indian Rupee (INR) formatter using the Indian numbering system (en-IN).
- * Examples:
- *  - formatInr(504710.0) -> "₹5,04,710"
- *  - formatInr(142397.65, showDecimals = true) -> "₹1,42,397.65"
- *  - formatCompact(525000.0) -> "₹5.25 L"
- *  - formatCompact(19500.0) -> "₹19.5K"
- *  - formatCompact(12500000.0) -> "₹1.25 Cr"
+ * Currency formatter supporting strict Indian grouping (en-IN) as well as
+ * global currencies and configurable NumberFormatStyle options.
  */
 object CurrencyFormatter {
     private val inLocale = Locale("en", "IN")
+
+    @Volatile
+    var activeConfig: CurrencyFormatConfig = CurrencyFormatConfig()
 
     private fun buildIndianGrouped(absValue: Double, showDecimals: Boolean): String {
         val symbols = DecimalFormatSymbols(inLocale)
@@ -87,6 +94,101 @@ object CurrencyFormatter {
         return "${sign}₹$formatted"
     }
 
+    fun formatAmount(
+        amount: Double,
+        config: CurrencyFormatConfig = activeConfig,
+        showDecimals: Boolean? = null,
+        showSign: Boolean = false
+    ): String {
+        val sign = when {
+            amount < -0.004 -> "-"
+            showSign && amount > 0.004 -> "+"
+            else -> ""
+        }
+        val absVal = abs(amount)
+        val symbol = config.symbol
+        val isInr = config.currencyCode.equals("INR", ignoreCase = true)
+        val includeDecimals = when {
+            config.numberFormatStyle == NumberFormatStyle.NO_DECIMALS -> false
+            showDecimals != null -> showDecimals
+            else -> true
+        }
+
+        val raw = if (includeDecimals) {
+            String.format(Locale.US, "%.2f", absVal)
+        } else {
+            String.format(Locale.US, "%.0f", absVal)
+        }
+        val parts = raw.split(".")
+        val intDigits = parts[0]
+        val decDigits = if (parts.size > 1) parts[1] else ""
+
+        val formattedNumber = when (config.numberFormatStyle) {
+            NumberFormatStyle.INDIAN_GROUPED -> {
+                val grouped = if (isInr) groupIndianDigits(intDigits) else groupWesternDigits(intDigits, ",")
+                if (decDigits.isNotEmpty()) "$grouped.$decDigits" else grouped
+            }
+            NumberFormatStyle.NO_DECIMALS -> {
+                if (isInr) groupIndianDigits(intDigits) else groupWesternDigits(intDigits, ",")
+            }
+            NumberFormatStyle.EUROPEAN -> {
+                val grouped = groupWesternDigits(intDigits, ".")
+                if (decDigits.isNotEmpty()) "$grouped,$decDigits" else grouped
+            }
+            NumberFormatStyle.PLAIN -> {
+                if (decDigits.isNotEmpty()) "$intDigits.$decDigits" else intDigits
+            }
+        }
+        return "$sign$symbol$formattedNumber"
+    }
+
+    fun formatAmountAuto(
+        amount: Double,
+        config: CurrencyFormatConfig = activeConfig,
+        showSign: Boolean = false
+    ): String {
+        val hasFraction = abs(amount - Math.rint(amount)) >= 0.01
+        val showDec = if (config.numberFormatStyle == NumberFormatStyle.NO_DECIMALS) false else hasFraction
+        return formatAmount(amount, config = config, showDecimals = showDec, showSign = showSign)
+    }
+
+    fun formatCompactAmount(
+        amount: Double,
+        config: CurrencyFormatConfig = activeConfig,
+        showSign: Boolean = false
+    ): String {
+        val isInr = config.currencyCode.equals("INR", ignoreCase = true)
+        if (isInr) return formatCompact(amount, showSign = showSign)
+
+        val sign = when {
+            amount < -0.004 -> "-"
+            showSign && amount > 0.004 -> "+"
+            else -> ""
+        }
+        val absVal = abs(amount)
+        val formatted = when {
+            absVal >= 1_000_000_000.0 -> "${trimTrailingZero(String.format(Locale.US, "%.2f", absVal / 1_000_000_000.0))}B"
+            absVal >= 1_000_000.0 -> "${trimTrailingZero(String.format(Locale.US, "%.2f", absVal / 1_000_000.0))}M"
+            absVal >= 1_000.0 -> {
+                val k = absVal / 1_000.0
+                val text = if (k >= 100) String.format(Locale.US, "%.0f", k) else String.format(Locale.US, "%.1f", k)
+                "${trimTrailingZero(text)}K"
+            }
+            else -> String.format(Locale.US, "%.0f", absVal)
+        }
+        return "$sign${config.symbol}$formatted"
+    }
+
+    fun samplePreview(currencyCode: String, style: NumberFormatStyle): String {
+        val sample = when (style) {
+            NumberFormatStyle.INDIAN_GROUPED -> 1234.56
+            NumberFormatStyle.NO_DECIMALS -> 1235.0
+            NumberFormatStyle.EUROPEAN -> 1234.56
+            NumberFormatStyle.PLAIN -> 1234.56
+        }
+        return formatAmount(sample, CurrencyFormatConfig(currencyCode, style))
+    }
+
     private fun trimTrailingZero(value: String): String {
         return if (value.contains(".")) value.trimEnd('0').trimEnd('.') else value
     }
@@ -106,7 +208,18 @@ object CurrencyFormatter {
         return chunks.joinToString(",") + "," + lastThree
     }
 
-    // Keep unused helper referenced cleanly if needed in future exports
+    private fun groupWesternDigits(digits: String, separator: String): String {
+        if (digits.length <= 3) return digits
+        val chunks = mutableListOf<String>()
+        var rest = digits
+        while (rest.length > 3) {
+            chunks.add(0, rest.takeLast(3))
+            rest = rest.dropLast(3)
+        }
+        if (rest.isNotEmpty()) chunks.add(0, rest)
+        return chunks.joinToString(separator)
+    }
+
     @Suppress("unused")
     fun formatPlain(amount: Double): String = buildIndianGrouped(abs(amount), true)
 }

@@ -38,7 +38,9 @@ data class ImportSummary(
     val categoriesImported: Int = 0,
     val budgetsImported: Int = 0,
     val wealthItemsImported: Int = 0,
-    val wealthSnapshotsImported: Int = 0
+    val wealthSnapshotsImported: Int = 0,
+    val duplicatesSkipped: Int = 0,
+    val invalidRowsSkipped: Int = 0
 ) {
     fun toUserMessage(): String = buildString {
         append("Imported from $sourceFormat: ")
@@ -49,6 +51,8 @@ data class ImportSummary(
         if (budgetsImported > 0) parts.add("$budgetsImported budgets")
         if (wealthItemsImported > 0) parts.add("$wealthItemsImported wealth items")
         if (wealthSnapshotsImported > 0) parts.add("$wealthSnapshotsImported snapshots")
+        if (duplicatesSkipped > 0) parts.add("$duplicatesSkipped duplicates skipped")
+        if (invalidRowsSkipped > 0) parts.add("$invalidRowsSkipped invalid skipped")
         append(if (parts.isEmpty()) "no records found" else parts.joinToString(", "))
     }
 }
@@ -95,6 +99,7 @@ object ExternalDataParsers {
         val categoriesByName = linkedMapOf<String, SyncCategoryDto>()
         val accountBalances = mutableMapOf<String, Double>()
         val transactions = mutableListOf<SyncTransactionDto>()
+        var invalidRows = 0
 
         for (i in 1 until rows.size) {
             val row = rows[i]
@@ -107,9 +112,16 @@ object ExternalDataParsers {
                 .replace("€", "")
                 .replace("£", "")
                 .trim()
-            val rawAmount = rawAmountStr.toDoubleOrNull() ?: continue
+            val rawAmount = rawAmountStr.toDoubleOrNull()
+            if (rawAmount == null) {
+                invalidRows++
+                continue
+            }
             val absAmount = abs(rawAmount)
-            if (absAmount <= 0.0) continue
+            if (absAmount <= 0.0) {
+                invalidRows++
+                continue
+            }
 
             val rawType = typeIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim()?.lowercase(Locale.ENGLISH) }.orEmpty()
             val rawIncome = incomeIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim()?.lowercase(Locale.ENGLISH) }.orEmpty()
@@ -193,7 +205,11 @@ object ExternalDataParsers {
 
             val rawDate = dateIdx.takeIf { it >= 0 }?.let { row.getOrNull(it)?.trim() }.orEmpty()
             // Preserve original transaction date; never stamp unparsed historical rows with `now`.
-            val timestamp = parseFlexibleDate(rawDate) ?: continue
+            val timestamp = parseFlexibleDate(rawDate)
+            if (timestamp == null) {
+                invalidRows++
+                continue
+            }
 
             val txId = "tx_csv_${stableHash("$timestamp|$title|$absAmount|$accountName|$i")}"
             transactions.add(
@@ -228,7 +244,7 @@ object ExternalDataParsers {
         val formatLabel = if (isCashew) "Cashew CSV" else "CSV"
 
         val snapshot = CloudSyncSnapshot(
-            schemaVersion = 1,
+            schemaVersion = 2,
             appName = "AriExpense",
             exportedAt = now,
             accounts = finalAccounts,
@@ -240,7 +256,8 @@ object ExternalDataParsers {
             transactionsImported = transactions.size,
             accountsImported = finalAccounts.size,
             categoriesImported = categoriesByName.size,
-            budgetsImported = 0
+            budgetsImported = 0,
+            invalidRowsSkipped = invalidRows
         )
     }
 

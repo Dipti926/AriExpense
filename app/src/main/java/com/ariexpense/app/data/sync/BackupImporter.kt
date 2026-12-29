@@ -4,14 +4,20 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.ariexpense.app.data.model.CloudSyncSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.BufferedReader
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Android-side smart importer supporting:
  *  - AriExpense `.json` backups
- *  - Cashew / generic `.csv` exports
+ *  - WorthFlow net-worth `.json` backups
+ *  - Cashew / AriExpense / generic `.csv` exports (with duplicate detection)
+ *  - Google Sheets public CSV URL import
  *  - Cashew SQLite binary `.sql`/`.db`/`.sqlite` backups (via SQLiteDatabase read-only)
  *  - Plain-text `.sql` dump scripts (`INSERT INTO ... VALUES (...)`)
  */
@@ -31,8 +37,11 @@ class BackupImporter(
             // 1. Check if it's a binary SQLite database (Cashew exports .sql as SQLite binary!)
             if (isSqliteBinary(bytes)) {
                 val (snapshot, summary) = parseSqliteBytes(bytes)
-                cloudSyncManager.mergeSnapshot(snapshot)
-                return@runCatching summary
+                val dedupStats = cloudSyncManager.mergeSnapshotWithDuplicateCheck(snapshot)
+                return@runCatching summary.copy(
+                    transactionsImported = dedupStats.importedCount,
+                    duplicatesSkipped = dedupStats.duplicatesSkipped
+                )
             }
 
             val text = bytes.toString(Charsets.UTF_8)
@@ -49,10 +58,7 @@ class BackupImporter(
                         val count = cloudSyncManager.importSnapshotJson(text).getOrThrow()
                         ImportSummary(
                             sourceFormat = "AriExpense JSON",
-                            transactionsImported = count,
-                            accountsImported = 0,
-                            categoriesImported = 0,
-                            budgetsImported = 0
+                            transactionsImported = count
                         )
                     }
                 }
@@ -60,17 +66,52 @@ class BackupImporter(
                 // 3. Plain-text SQL dump
                 fileName.endsWith(".sql") || trimmed.contains("INSERT INTO", ignoreCase = true) -> {
                     val (snapshot, summary) = ExternalDataParsers.parseSqlDumpToSnapshot(text)
-                    cloudSyncManager.mergeSnapshot(snapshot)
-                    summary
+                    val dedupStats = cloudSyncManager.mergeSnapshotWithDuplicateCheck(snapshot)
+                    summary.copy(
+                        transactionsImported = dedupStats.importedCount,
+                        duplicatesSkipped = dedupStats.duplicatesSkipped
+                    )
                 }
 
                 // 4. CSV (Cashew, AriExpense, or generic)
                 else -> {
                     val (snapshot, summary) = ExternalDataParsers.parseCsvToSnapshot(text)
-                    cloudSyncManager.mergeSnapshot(snapshot)
-                    summary
+                    val dedupStats = cloudSyncManager.mergeSnapshotWithDuplicateCheck(snapshot)
+                    summary.copy(
+                        transactionsImported = dedupStats.importedCount,
+                        duplicatesSkipped = dedupStats.duplicatesSkipped
+                    )
                 }
             }
+        }
+    }
+
+    suspend fun importFromGoogleSheetUrl(rawUrl: String): Result<ImportSummary> = withContext(Dispatchers.IO) {
+        runCatching {
+            val exportUrl = ExternalDataExporters.convertGoogleSheetUrlToCsvExportUrl(rawUrl)
+                ?: error("Please paste a valid Google Sheets link (docs.google.com/spreadsheets/d/...).")
+            val conn = (URL(exportUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 15_000
+                readTimeout = 20_000
+            }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use(BufferedReader::readText)
+                .orEmpty()
+            conn.disconnect()
+            if (code !in 200..299 || body.trimStart().startsWith("<!DOCTYPE html", ignoreCase = true)) {
+                error("Could not fetch sheet CSV. Ensure sharing is set to 'Anyone with the link (Viewer)' or export as CSV.")
+            }
+            val (snapshot, summary) = ExternalDataParsers.parseCsvToSnapshot(body)
+            val dedupStats = cloudSyncManager.mergeSnapshotWithDuplicateCheck(snapshot)
+            summary.copy(
+                sourceFormat = "Google Sheet",
+                transactionsImported = dedupStats.importedCount,
+                duplicatesSkipped = dedupStats.duplicatesSkipped
+            )
         }
     }
 
@@ -82,7 +123,7 @@ class BackupImporter(
         return true
     }
 
-    private fun parseSqliteBytes(bytes: ByteArray): Pair<com.ariexpense.app.data.model.CloudSyncSnapshot, ImportSummary> {
+    private fun parseSqliteBytes(bytes: ByteArray): Pair<CloudSyncSnapshot, ImportSummary> {
         val tempFile = File.createTempFile("ariexpense_import_", ".db", context.cacheDir)
         try {
             tempFile.writeBytes(bytes)
@@ -108,7 +149,7 @@ class BackupImporter(
                                     android.database.Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i).toString()
                                     android.database.Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i).toString()
                                     android.database.Cursor.FIELD_TYPE_STRING -> cursor.getString(i)
-                                    else -> null // Safely skip BLOB columns
+                                    else -> null
                                 }
                             }
                             rows.add(map)

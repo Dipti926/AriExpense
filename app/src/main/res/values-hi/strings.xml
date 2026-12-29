@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AriExpense</string>
+    <string name="cloud_sync_folder">AriExpense Backups</string>
+    <string name="cloud_sync_file">ariexpense_cloud_sync.json</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_transactions">लेनदेन</string>
+    <string name="nav_budgets">बजट</string>
+    <string name="nav_wealth">संपत्ति</string>
+    <string name="nav_more">अधिक</string>
+
+    <!-- Settings Hub & Sub-screens -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_subtitle">AriExpense, विजेट, सिंक और बैकअप कस्टमाइज़ करें</string>
+    <string name="settings_general">सामान्य</string>
+    <string name="settings_theme_style">थीम और स्टाइल</string>
+    <string name="settings_transactions">लेनदेन</string>
+    <string name="settings_localization">भाषा और क्षेत्र</string>
+    <string name="settings_import_export">इंपोर्ट और एक्सपोर्ट</string>
+    <string name="settings_about">AriExpense के बारे में</string>
+
+    <!-- Common Actions & Labels -->
+    <string name="action_save">सहेजें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_sync_now">सिंक करें</string>
+    <string name="action_restore">रीस्टोर</string>
+    <string name="action_sign_in">साइन इन</string>
+    <string name="action_sign_out">साइन आउट</string>
+    <string name="action_unlock">अनलॉक</string>
+    <string name="label_income">आय</string>
+    <string name="label_expenses">खर्च</string>
+    <string name="label_budget">बजट</string>
+    <string name="label_net_worth">कुल संपत्ति</string>
+    <string name="label_assets">परिसंपत्ति</string>
+    <string name="label_liabilities">देनदारी</string>
+
+    <!-- Widgets -->
+    <string name="widget_net_worth_label">AriExpense कुल संपत्ति</string>
+    <string name="widget_net_worth_desc">आपकी कुल संपत्ति, परिसंपत्ति, देनदारी और रुझान दिखाता है</string>
+    <string name="widget_cash_flow_label">AriExpense नकद प्रवाह</string>
+    <string name="widget_cash_flow_desc">आय, खर्च और शुद्ध नकद प्रवाह दिखाता है</string>
+    <string name="widget_budget_label">AriExpense बजट</string>
+    <string name="widget_budget_desc">मासिक या श्रेणी बजट प्रगति को ट्रैक करता है</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_bills">निर्धारित बिल रिमाइंडर</string>
+    <string name="notif_channel_bills_desc">आगामी आवर्ती और निर्धारित लेनदेन के लिए रिमाइंडर</string>
+</resources>

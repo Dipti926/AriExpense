@@ -67,7 +67,7 @@ jobs:
       - name: Prepare universal APK artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.2.4}-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.3.0}-universal.apk
           ls -lh dist/
 
       - name: Upload APK artifact
@@ -84,25 +84,29 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.2.4 — Google Drive Cloud Sync Enabled
+          ## AriExpense v1.3.0 — Material 3 Expressive Settings Suite
 
           ### What's New
-          - **Google Drive Cloud Sync Configured:** Built with the `ARIEXPENSE_WEB_CLIENT_ID` OAuth 2.0 Web Client ID stored securely in GitHub Actions Secrets so **Sign in with Google** via Android Credential Manager (`GetSignInWithGoogleOption`) works immediately out of the box without the unconfigured warning.
-          - **Local Build Support:** `app/build.gradle.kts` now reads `ARIEXPENSE_WEB_CLIENT_ID` from Gradle properties, environment variables, **or** gitignored `local.properties` (blank env vars no longer mask valid values).
-          - **Google Drive REST API v3:** Uses the non-restricted `https://www.googleapis.com/auth/drive.file` scope targeting `My Drive / AriExpense Backups / ariexpense_cloud_sync.json`. No Android client ID is hardcoded in app source.
+          - **Typed DataStore Settings Architecture:** Every setting is backed by **Jetpack DataStore (Preferences)** exposed via `StateFlow<AppSettings>` and wired live across the app with zero dead switches.
+          - **Settings Hub & Five Sub-Screens:** Replaced legacy More layout with a Google Account & Cloud Sync hero card, **General**, **Theme & Style**, **Transactions**, **Localization**, **Import & Export**, and an **About AriExpense** footer.
+          - **General & Glance Widgets:** `BiometricPrompt` lock (`Off`, `App Open`, `App Open & Resume`), global haptic feedback toggle, customizable Home Page card ordering & visibility, customizable Navigation Tabs, plus real **Jetpack Glance** home-screen widgets (**Net Worth**, **Income/Expense**, **Budget**) with 5 widget themes.
+          - **Theme & Style:** 6 accent palettes (Sage Green, Warm Amber, Periwinkle Blue, Crimson, Teal, Violet), Material You dynamic color toggle, `System` / `Dark` / `Light` / `Pitch-Black AMOLED`, 4 icon styles, 3 category icon packs, shared transaction list density/layout controls, net total styles, progress bar styles, and animation/motion scaling.
+          - **Transactions & Automation:** Receipt attachments (Gallery + Camera via `FileProvider`), Auto-Add Titles, Initial Input Prompts, Room v2→v3 non-destructive migration adding Scheduled Bills (auto-pay + Android 13+ reminder notifications) and one-tap Pinned Templates.
+          - **Localization & Keypad:** Per-app language switching (`English (India)`, `বাংলা`, `हिन्दी`) via AppCompat, searchable Primary Currency picker (default `INR ₹`), Exchange Rates editor & live refresh, calendar/clock/date/first-weekday formats, inline calculator keypad (`1-2-3` / `7-8-9` + math operators), and global number formats.
+          - **Import & Export Suite:** CSV export/import + `Template ⬇`, Google Sheets URL import + `Template ↗`, Cashew `.sql` export/import with duplicate detection & Import Summary dialog, highlighted Google Drive Cloud Sync screen, and `ariexpense_full_export.json` external dump.
 
           ### Seamless In-Place Update
           - Signed with the **same permanent release key** (`SHA-1: 8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`).
-          - **Installs directly over `v1.2.2` / `v1.2.3`** with zero data loss.
+          - Includes explicit non-destructive **Room v2 → v3 migration** preserving all existing accounts, transactions, budgets, and wealth history.
 
           ### Compatibility
-          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 7`, `versionName 1.2.4`).
+          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 8`, `versionName 1.3.0`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} — Google Drive Cloud Sync Enabled" \
+              --title "AriExpense ${TAG} — Material 3 Expressive Settings Suite" \
               --notes-file release_notes.md \
               --latest
           fi

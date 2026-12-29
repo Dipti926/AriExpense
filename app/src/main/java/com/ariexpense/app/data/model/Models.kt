@@ -115,6 +115,28 @@ data class SyncCategoryDto(
 )
 
 @Serializable
+enum class RecurrenceFrequency(val label: String) {
+    ONCE("One-time"),
+    DAILY("Daily"),
+    WEEKLY("Weekly"),
+    MONTHLY("Monthly"),
+    YEARLY("Yearly");
+
+    fun advanceMillis(fromMillis: Long, zoneId: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long? {
+        if (this == ONCE) return null
+        val zdt = java.time.Instant.ofEpochMilli(fromMillis).atZone(zoneId)
+        val next = when (this) {
+            DAILY -> zdt.plusDays(1)
+            WEEKLY -> zdt.plusWeeks(1)
+            MONTHLY -> zdt.plusMonths(1)
+            YEARLY -> zdt.plusYears(1)
+            ONCE -> return null
+        }
+        return next.toInstant().toEpochMilli()
+    }
+}
+
+@Serializable
 data class SyncTransactionDto(
     val id: String,
     val title: String,
@@ -125,6 +147,41 @@ data class SyncTransactionDto(
     val toAccountId: String? = null,
     val timestamp: Long,
     val notes: String = "",
+    val attachmentUri: String? = null,
+    val updatedAt: Long,
+    val isDeleted: Boolean = false
+)
+
+@Serializable
+data class SyncScheduledTransactionDto(
+    val id: String,
+    val title: String,
+    val amount: Double,
+    val type: String,
+    val categoryId: String,
+    val accountId: String,
+    val toAccountId: String? = null,
+    val nextDueAt: Long,
+    val recurrence: String,
+    val isVariableAmount: Boolean = false,
+    val notes: String = "",
+    val isActive: Boolean = true,
+    val lastPaidAt: Long? = null,
+    val updatedAt: Long,
+    val isDeleted: Boolean = false
+)
+
+@Serializable
+data class SyncPinnedTransactionDto(
+    val id: String,
+    val title: String,
+    val amount: Double,
+    val type: String,
+    val categoryId: String,
+    val accountId: String,
+    val toAccountId: String? = null,
+    val notes: String = "",
+    val sortOrder: Int = 0,
     val updatedAt: Long,
     val isDeleted: Boolean = false
 )
@@ -171,12 +228,14 @@ data class SyncPreferenceDto(
 
 @Serializable
 data class CloudSyncSnapshot(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val appName: String = "AriExpense",
     val exportedAt: Long = System.currentTimeMillis(),
     val accounts: List<SyncAccountDto> = emptyList(),
     val categories: List<SyncCategoryDto> = emptyList(),
     val transactions: List<SyncTransactionDto> = emptyList(),
+    val scheduledTransactions: List<SyncScheduledTransactionDto> = emptyList(),
+    val pinnedTransactions: List<SyncPinnedTransactionDto> = emptyList(),
     val budgets: List<SyncBudgetDto> = emptyList(),
     val wealthItems: List<SyncWealthItemDto> = emptyList(),
     val wealthSnapshots: List<SyncWealthSnapshotDto> = emptyList(),

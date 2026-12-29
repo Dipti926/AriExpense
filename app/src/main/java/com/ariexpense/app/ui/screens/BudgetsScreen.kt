@@ -3,7 +3,6 @@ package com.ariexpense.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,14 +27,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ariexpense.app.R
 import com.ariexpense.app.data.model.CategorySpendingSummary
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.ExpenseDonutChart
+import com.ariexpense.app.ui.components.ExpressiveProgressBar
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
+import com.ariexpense.app.ui.theme.LocalAppSettings
+import com.ariexpense.app.ui.theme.LocalAriHaptics
+import com.ariexpense.app.util.CurrencyFormatConfig
 import com.ariexpense.app.util.CurrencyFormatter
 import com.ariexpense.app.util.DateUtils
 import kotlin.math.abs
@@ -47,6 +52,10 @@ fun BudgetsScreen(
     onEditCategoryBudget: (CategorySpendingSummary) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val settings = LocalAppSettings.current
+    val haptics = LocalAriHaptics.current
+    val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -56,7 +65,7 @@ fun BudgetsScreen(
     ) {
         item {
             Text(
-                text = "Budgets & Categories",
+                text = stringResource(R.string.nav_budgets),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -77,7 +86,10 @@ fun BudgetsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(ExpressiveRadii.HeroCard))
-                    .clickable { onEditOverallBudget() }
+                    .clickable {
+                        haptics.tap()
+                        onEditOverallBudget()
+                    }
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(
@@ -99,40 +111,30 @@ fun BudgetsScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = CurrencyFormatter.formatInr(state.overallBudgetLimit),
+                        text = CurrencyFormatter.formatAmount(state.overallBudgetLimit, currCfg, showDecimals = false),
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = accent
                     )
                     Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(ExpressiveRadii.Pill))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(state.budgetRatio.coerceIn(0.03f, 1f))
-                                .height(14.dp)
-                                .clip(RoundedCornerShape(ExpressiveRadii.Pill))
-                                .background(accent)
-                        )
-                    }
+                    ExpressiveProgressBar(
+                        ratio = state.budgetRatio,
+                        barColor = accent,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    )
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Spent ${CurrencyFormatter.formatInr(state.currentMonthExpense)}",
+                            text = "Spent ${CurrencyFormatter.formatAmount(state.currentMonthExpense, currCfg, showDecimals = false)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = if (isOver) "Over by ${CurrencyFormatter.formatInr(abs(state.budgetRemaining))}"
-                            else "${CurrencyFormatter.formatInr(state.budgetRemaining)} left",
+                            text = if (isOver) "Over by ${CurrencyFormatter.formatAmount(abs(state.budgetRemaining), currCfg, showDecimals = false)}"
+                            else "${CurrencyFormatter.formatAmount(state.budgetRemaining, currCfg, showDecimals = false)} left",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = accent
@@ -187,7 +189,10 @@ fun BudgetsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(ExpressiveRadii.GridTile))
-                    .clickable { onEditCategoryBudget(cat) }
+                    .clickable {
+                        haptics.tap()
+                        onEditCategoryBudget(cat)
+                    }
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -207,35 +212,25 @@ fun BudgetsScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "${CurrencyFormatter.formatInr(cat.spent)} of ${CurrencyFormatter.formatInr(cat.budgetLimit)}",
+                                text = "${CurrencyFormatter.formatAmount(cat.spent, currCfg, showDecimals = false)} of ${CurrencyFormatter.formatAmount(cat.budgetLimit, currCfg, showDecimals = false)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(
-                            text = if (over) "-${CurrencyFormatter.formatCompact(abs(remaining))}"
-                            else "${CurrencyFormatter.formatCompact(remaining)} left",
+                            text = if (over) "-${CurrencyFormatter.formatCompactAmount(abs(remaining), currCfg)}"
+                            else "${CurrencyFormatter.formatCompactAmount(remaining, currCfg)} left",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = if (over) CoralPrimary else barColor
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(ExpressiveRadii.Pill))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(ratio.coerceIn(if (cat.spent > 0) 0.04f else 0f, 1f))
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(ExpressiveRadii.Pill))
-                                .background(barColor)
-                        )
-                    }
+                    ExpressiveProgressBar(
+                        ratio = ratio,
+                        barColor = barColor,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    )
                 }
             }
         }

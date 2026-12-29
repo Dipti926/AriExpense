@@ -2,17 +2,7 @@ package com.ariexpense.app.ui.navigation
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.DonutLarge
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DonutLarge
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,28 +11,42 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
+import com.ariexpense.app.R
+import com.ariexpense.app.data.settings.IconStyle
+import com.ariexpense.app.ui.components.IconProvider
 import com.ariexpense.app.ui.theme.AmberPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
-import com.ariexpense.app.ui.theme.NavBarBg
+import com.ariexpense.app.ui.theme.LocalAppSettings
+import com.ariexpense.app.ui.theme.LocalAriHaptics
 import com.ariexpense.app.ui.theme.NavIndicatorAmber
-import com.ariexpense.app.ui.theme.NavIndicatorSage
 
 enum class AriDestination(
     val route: String,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
+    val labelRes: Int,
+    val iconKey: String
 ) {
-    HOME("home", "Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    TRANSACTIONS("transactions", "Transactions", Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong),
-    BUDGETS("budgets", "Budgets", Icons.Rounded.DonutLarge, Icons.Outlined.DonutLarge),
-    WEALTH("wealth", "Wealth", Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
-    MORE("more", "More", Icons.Rounded.MoreHoriz, Icons.Outlined.MoreHoriz)
+    HOME("home", R.string.nav_home, "home"),
+    TRANSACTIONS("transactions", R.string.nav_transactions, "receipt_long"),
+    BUDGETS("budgets", R.string.nav_budgets, "donut_large"),
+    WEALTH("wealth", R.string.nav_wealth, "wallet"),
+    MORE("more", R.string.nav_more, "more_horiz")
+}
+
+object SettingsRoutes {
+    const val GENERAL = "settings/general"
+    const val THEME = "settings/theme"
+    const val TRANSACTIONS = "settings/transactions"
+    const val LOCALIZATION = "settings/localization"
+    const val IMPORT_EXPORT = "settings/import_export"
+    const val GOOGLE_DRIVE = "settings/google_drive"
+    const val PINNED_TRANSACTIONS = "settings/pinned"
+    const val SCHEDULED_TRANSACTIONS = "settings/scheduled"
+    const val EXCHANGE_RATES = "settings/exchange_rates"
 }
 
 @Composable
@@ -50,37 +54,48 @@ fun AriBottomNavBar(
     currentRoute: String,
     onNavigate: (AriDestination) -> Unit
 ) {
-    val haptics = LocalHapticFeedback.current
+    val settings = LocalAppSettings.current
+    val haptics = LocalAriHaptics.current
     val isWealth = currentRoute == AriDestination.WEALTH.route
-    val indicatorColor = if (isWealth) NavIndicatorAmber else NavIndicatorSage
+    val indicatorColor = if (isWealth) NavIndicatorAmber else MaterialTheme.colorScheme.primaryContainer
     val activeTint = if (isWealth) AmberPrimary else MaterialTheme.colorScheme.primary
 
+    val visibleDestinations = settings.orderedVisibleNavTabs.mapNotNull { name ->
+        runCatching { AriDestination.valueOf(name) }.getOrNull()
+    }.ifEmpty { AriDestination.entries }
+
     NavigationBar(
-        containerColor = NavBarBg,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         tonalElevation = 0.dp
     ) {
-        AriDestination.entries.forEach { dest ->
+        visibleDestinations.forEach { dest ->
             val selected = currentRoute == dest.route
+            val labelText = stringResource(dest.labelRes)
+            val iconStyle = if (selected) {
+                if (settings.iconStyle == IconStyle.OUTLINED) IconStyle.FILLED else settings.iconStyle
+            } else {
+                IconStyle.OUTLINED
+            }
             NavigationBarItem(
                 selected = selected,
                 onClick = {
                     if (!selected) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        haptics.tick()
                         onNavigate(dest)
                     }
                 },
                 icon = {
                     Icon(
-                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                        contentDescription = dest.label
+                        imageVector = IconProvider.iconFor(dest.iconKey, iconStyle),
+                        contentDescription = labelText
                     )
                 },
                 label = {
                     Text(
-                        text = dest.label,
+                        text = labelText,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = androidx.compose.ui.unit.TextUnit(9.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        letterSpacing = androidx.compose.ui.unit.TextUnit(-0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontSize = TextUnit(9.5f, TextUnitType.Sp),
+                        letterSpacing = TextUnit(-0.2f, TextUnitType.Sp),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -102,10 +117,10 @@ fun AriBottomNavBar(
 fun AriExpressiveFab(
     onClick: () -> Unit
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAriHaptics.current
     FloatingActionButton(
         onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptics.confirm()
             onClick()
         },
         shape = RoundedCornerShape(ExpressiveRadii.Fab),
