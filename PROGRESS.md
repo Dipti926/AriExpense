@@ -1,6 +1,11 @@
-# AriExpense — Development Progress (`v1.4.0`)
+# AriExpense — Development Progress (`v1.4.1`)
 
-## All Spending Summary & Interactive Analytics (`v1.4.0`)
+## All Spending Summary & Interactive Analytics (`v1.4.0` → `v1.4.1`)
+- **v1.4.1 Polish & Correctness Fixes:**
+  - **IST / Positive-Timezone `DatePicker` Fix (`TransactionPickers.kt`):** Passes UTC start-of-day millis for the local `LocalDate` into Material 3 `rememberDatePickerState`, preventing a 1-day backward shift in India (`UTC+5:30`) and other positive timezones.
+  - **Animated Donut Rotation & Callout Ticks (`SpendingSummaryCharts.kt`):** Smoothly rotates the selected slice and its matching perimeter `CategoryIconBadge` toward the top (`-90°`), animates slice radial/stroke expansion via `Animatable`, adds subtle radial connector ticks from each slice to its callout badge, and keeps tap hit-testing 100% accurate during/after rotation.
+  - **Non-Jarring Scroll Behavior (`SpendingSummaryScreen.kt`):** Avoids scrolling if the selected category row is already visible and otherwise scrolls cleanly keeping the donut/header comfortably in view.
+  - **Multi-Year Axis Labels & Account Search (`SpendingSummaryEngine.kt`):** Formats `All Time` balance line X-axis labels with year (`MMM 'yy`, e.g., `Jun '25`) when spanning > 180 days, adds cycle-aware X-axis labels to `HistoricalSummaryTrendChart` (`Now`, year, 3-letter month, or `MMM d`), clarifies the line chart scrub hint (`Tap point again to clear`), and includes `AccountEntity.name` in live search.
 - **Entry Points:** Prominent tonal **All Spending Summary** card on **More / Settings** (`SettingsHubScreen.kt`) and **Budgets** (`BudgetsScreen.kt`), plus overflow menu shortcut on **Home** (`HomeScreen.kt`).
 - **Live Reactive Analytics Engine (`SpendingSummaryEngine.kt`):**
   - Pure, timezone-aware cycle arithmetic supporting `All Time`, `1..12` `day`/`week`/`month`/`year` cycles, custom anchor dates, and reverse-chronological history pagination without month-end drift.
@@ -28,7 +33,7 @@
 
 ### 2. Root Settings Hub & Five Sub-Screens
 Removed legacy "About Cashew" / "Tools & Extras" clutter and replaced `MoreScreen` with a modular Material 3 Expressive Settings suite:
-- **`SettingsHubScreen.kt`:** Prominent Google Account & Cloud Sync card (avatar, name, email, last synced status, quick Sign In / Sync button), **All Spending Summary** highlight card, 5 grouped `24dp` tonal navigation cards with haptic feedback, and **About AriExpense** footer (`v1.4.0`, Build `9`, `Dipti926/AriExpense`).
+- **`SettingsHubScreen.kt`:** Prominent Google Account & Cloud Sync card (avatar, name, email, last synced status, quick Sign In / Sync button), **All Spending Summary** highlight card, 5 grouped `24dp` tonal navigation cards with haptic feedback, and **About AriExpense** footer (`v1.4.1`, Build `10`, `Dipti926/AriExpense`).
 - **`GeneralSettingsScreen.kt`:** Biometric Lock (`Off` / `App Open` / `App Open & Resume` via `androidx.biometric`), global Haptic Feedback switch, drag-to-reorder & visibility toggle sheets for **Home Page Cards** and **Navigation Tabs** (`Home` and `More` anchored), plus live configuration dialogs for **Net Worth**, **Income/Expense**, **Budget** Glance widgets, and **Widget Theme**.
 - **`ThemeStyleSettingsScreen.kt`:** 6 Accent Color palettes (Sage Green, Warm Amber, Periwinkle Blue, Crimson, Teal, Violet), Material You dynamic color toggle (Android 12+), Theme Mode (`System`, `Dark`, `Light`, `Pitch-Black AMOLED`), Icon Style (`Rounded`, `Outlined`, `Filled`, `Two-Tone`), Category Icon Pack (`Material Expressive`, `Minimal Line`, `Vibrant Filled`), shared **Transactions List & Layout** sheet, Net Total Style (`Colorful`, `Monochrome`, `Badge Pill`), Progress Bar Style (`Simple`, `Thick Expressive Pill`, `Segmented`), and Animations & Motion level (`All`, `Reduced`, `None`).
 - **`TransactionsSettingsScreen.kt` + `PinnedTransactionsScreen.kt` + `ScheduledTransactionsScreen.kt`:** Shared Layout sheet link, Receipt Attachments button toggle (`PickVisualMedia` + `TakePicture` via `FileProvider`), Auto-Add Titles toggle, Initial Input Prompts (`Amount Keypad First`, `Category Picker First`, `Title Input First`, `None`), Auto-Pay overdue bills (`ScheduledTransactionWorker`), Paid Date mode, Confirm Amount mode, Android 13+ notification reminders, and full CRUD/reorder/quick-log screens for pinned templates and scheduled bills.
@@ -49,5 +54,5 @@ Removed legacy "About Cashew" / "Tools & Extras" clutter and replaced `MoreScree
 - `WidgetThemePalette` (`System`, `Dark`, `Light`, `Material You Dynamic`, `AMOLED Black`) refreshed live via `WidgetUpdater.refreshAll(context)`.
 
 ### 5. Build & Release Versioning
-- `versionCode = 9`, `versionName = "1.4.0"`
+- `versionCode = 10`, `versionName = "1.4.1"`
 - Universal APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`), signed via permanent release key in GitHub Actions CI.

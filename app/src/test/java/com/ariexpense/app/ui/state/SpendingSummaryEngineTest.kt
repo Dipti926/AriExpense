@@ -1,5 +1,6 @@
 package com.ariexpense.app.ui.state
 
+import com.ariexpense.app.data.local.AccountEntity
 import com.ariexpense.app.data.local.CategoryEntity
 import com.ariexpense.app.data.local.TransactionEntity
 import com.ariexpense.app.data.model.TransactionType
@@ -293,5 +294,84 @@ class SpendingSummaryEngineTest {
         assertEquals(4000.0, expOnly.expenseTotal, 0.001)
         assertEquals(-4000.0, expOnly.netTotal, 0.001)
         assertEquals(-4000.0, expOnly.balanceSeries.last().value, 0.001)
+    }
+
+    @Test
+    fun `multi-year all-time balance series uses month-year axis labels`() {
+        val cats = listOf(cat("c_groc", "Groceries"), cat("c_sal", "Salary", isIncome = true))
+        val txs = listOf(
+            tx("t1", "Initial Salary", 25000.0, TransactionType.INCOME, "c_sal", LocalDate.of(2025, 6, 1)),
+            tx("t2", "Mid Expense", 5000.0, TransactionType.EXPENSE, "c_groc", LocalDate.of(2026, 2, 15)),
+            tx("t3", "Recent Expense", 3000.0, TransactionType.EXPENSE, "c_groc", LocalDate.of(2026, 12, 20))
+        )
+
+        val snap = SpendingSummaryEngine.computeSnapshot(
+            transactions = txs,
+            categories = cats,
+            isAllTime = true,
+            cycleCount = 1,
+            cycleUnit = SummaryCycleUnit.MONTH,
+            anchorDate = LocalDate.of(2025, 6, 1),
+            includeSavingsInOutgoing = false,
+            includeTransfersInOutgoing = false,
+            filter = SummaryFilterState(),
+            today = today,
+            zoneId = zone
+        )
+
+        assertEquals("Jun '25", snap.balanceSeries.first().axisLabel)
+        assertEquals("Dec '26", snap.balanceSeries.last().axisLabel)
+    }
+
+    @Test
+    fun `search query matches account name in addition to title notes and category`() {
+        val cats = listOf(cat("c_groc", "Groceries"))
+        val accounts = listOf(
+            AccountEntity(
+                id = "acc_hdfc",
+                name = "HDFC Savings",
+                institution = "HDFC",
+                accountType = "SAVINGS",
+                initialBalance = 0.0,
+                currentBalance = 0.0,
+                colorHex = 0xFF8EC18BL,
+                isDefault = true,
+                updatedAt = 0L
+            ),
+            AccountEntity(
+                id = "acc_cash",
+                name = "Cash Wallet",
+                institution = "Cash",
+                accountType = "UPI_CASH",
+                initialBalance = 0.0,
+                currentBalance = 0.0,
+                colorHex = 0xFFF6D096L,
+                isDefault = false,
+                updatedAt = 0L
+            )
+        )
+        val txs = listOf(
+            tx("t1", "Fresh Mart", 800.0, TransactionType.EXPENSE, "c_groc", today, accountId = "acc_hdfc"),
+            tx("t2", "Tea Stall", 120.0, TransactionType.EXPENSE, "c_groc", today, accountId = "acc_cash")
+        )
+
+        val snap = SpendingSummaryEngine.computeSnapshot(
+            transactions = txs,
+            categories = cats,
+            isAllTime = true,
+            cycleCount = 1,
+            cycleUnit = SummaryCycleUnit.MONTH,
+            anchorDate = LocalDate.of(2025, 6, 1),
+            includeSavingsInOutgoing = false,
+            includeTransfersInOutgoing = false,
+            filter = SummaryFilterState(searchQuery = "hdfc"),
+            today = today,
+            zoneId = zone,
+            accounts = accounts
+        )
+
+        assertEquals(1, snap.expenseCount)
+        assertEquals(800.0, snap.expenseTotal, 0.001)
+        assertEquals("Fresh Mart", snap.filteredTransactions.single().title)
     }
 }

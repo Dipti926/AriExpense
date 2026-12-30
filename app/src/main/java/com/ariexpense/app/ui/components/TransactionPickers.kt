@@ -245,12 +245,15 @@ fun AriDatePickerHost(
 
     when (settings.dateTimePickerStyle) {
         DateTimePickerStyle.EXPRESSIVE_CALENDAR -> {
-            val pickerState = rememberDatePickerState(initialSelectedDateMillis = currentMillis)
+            val initialUtcMillis = remember(currentDate) {
+                currentDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+            }
+            val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
             DatePickerDialog(
                 onDismissRequest = onDismiss,
                 confirmButton = {
                     TextButton(onClick = {
-                        val selectedMs = pickerState.selectedDateMillis ?: currentMillis
+                        val selectedMs = pickerState.selectedDateMillis ?: initialUtcMillis
                         val pickedDate = Instant.ofEpochMilli(selectedMs).atZone(ZoneId.of("UTC")).toLocalDate()
                         onPicked(pickedDate.atTime(currentTime).atZone(zone).toInstant().toEpochMilli())
                     }) { Text("OK") }

@@ -1,5 +1,6 @@
 package com.ariexpense.app.ui.state
 
+import com.ariexpense.app.data.local.AccountEntity
 import com.ariexpense.app.data.local.CategoryEntity
 import com.ariexpense.app.data.local.TransactionEntity
 import com.ariexpense.app.data.model.TransactionType
@@ -104,6 +105,7 @@ data class SpendingSummarySnapshot(
 object SpendingSummaryEngine {
     private const val MAX_CHART_POINTS = 72
     private val monthDayFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+    private val shortMonthYearFmt = DateTimeFormatter.ofPattern("MMM ''yy", Locale.ENGLISH)
     private val monthDayYearFmt = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
     private val fullMonthDayFmt = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH)
     private val fullMonthDayYearFmt = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH)
@@ -311,9 +313,7 @@ object SpendingSummaryEngine {
     }
 
     fun isIncomingEntry(tx: TransactionEntity, category: CategoryEntity?): Boolean {
-        if (tx.type != TransactionType.INCOME.name) return false
-        if (isTransferEntry(tx, category) && tx.type != TransactionType.INCOME.name) return false
-        return true
+        return tx.type == TransactionType.INCOME.name
     }
 
     fun buildDeduplicatedCategoryOptions(categories: List<CategoryEntity>): List<SummaryCategoryOption> {
@@ -346,9 +346,11 @@ object SpendingSummaryEngine {
         focusedPeriodOverride: SummaryPeriodWindow? = null,
         historyLimit: Int = 6,
         today: LocalDate = LocalDate.now(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        accounts: List<AccountEntity> = emptyList()
     ): SpendingSummarySnapshot {
         val categoryById = categories.associateBy { it.id }
+        val accountById = accounts.associateBy { it.id }
 
         // Global filters (excluding date window and quickTypeFilter so History & Expense/Income card stay consistent)
         val globallyFiltered = transactions.filter { tx ->
@@ -364,7 +366,8 @@ object SpendingSummaryEngine {
             val matchesQuery = q.isEmpty() ||
                 tx.title.contains(q, ignoreCase = true) ||
                 tx.notes.contains(q, ignoreCase = true) ||
-                (cat?.name?.contains(q, ignoreCase = true) == true)
+                (cat?.name?.contains(q, ignoreCase = true) == true) ||
+                (accountById[tx.accountId]?.name?.contains(q, ignoreCase = true) == true)
             matchesAccount && matchesCategory && matchesType && matchesQuery
         }
 
@@ -613,6 +616,9 @@ object SpendingSummaryEngine {
         }
         if (dailyDelta.isEmpty()) return emptyList()
 
+        val spanDays = ChronoUnit.DAYS.between(dailyDelta.firstKey(), dailyDelta.lastKey())
+        val axisFormatter = if (spanDays > 180L) shortMonthYearFmt else monthDayFmt
+
         val rawPoints = mutableListOf<SummaryChartPoint>()
         var running = 0.0
         for ((date, delta) in dailyDelta) {
@@ -621,7 +627,7 @@ object SpendingSummaryEngine {
             rawPoints.add(
                 SummaryChartPoint(
                     epochMillis = epochMs,
-                    axisLabel = date.format(monthDayFmt),
+                    axisLabel = date.format(axisFormatter),
                     value = running,
                     periodDelta = delta
                 )

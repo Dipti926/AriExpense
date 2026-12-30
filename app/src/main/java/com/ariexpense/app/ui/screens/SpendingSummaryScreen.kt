@@ -155,6 +155,7 @@ fun SpendingSummaryScreen(
     val snapshot = remember(
         state.transactions,
         state.categories,
+        state.accounts,
         settings.summaryIsAllTime,
         settings.summaryCycleCount,
         settings.summaryCycleUnit,
@@ -178,7 +179,8 @@ fun SpendingSummaryScreen(
             focusedPeriodOverride = focusedPeriodOverride,
             historyLimit = historyLimit,
             today = LocalDate.now(),
-            zoneId = zone
+            zoneId = zone,
+            accounts = state.accounts
         )
     }
 
@@ -200,26 +202,23 @@ fun SpendingSummaryScreen(
     }
 
     // Track exact LazyColumn index of first category row for safe smooth scrolling from Donut/Stacked bar
-    val baseCategoryHeaderCount = remember(
-        focusedPeriodOverride,
-        filterState.activeFilterCount,
-        selectedCategoryKey
-    ) {
-        // Items before ranked category rows in Mode A:
-        // 0: period_controls, 1: hero_net_total, 2: expense_income_card,
-        // 3: line_chart, 4: stacked_bars, 5: direction_toggle, 6: donut_card, 7: breakdown_title
-        8
-    }
+    val baseCategoryHeaderCount = 8 // 0..5 controls/charts, 6: donut_card, 7: breakdown_title
 
-    fun scrollToCategoryRow(normalizedKey: String, inList: List<SummaryCategoryBreakdown>) {
+    fun scrollToCategoryRow(
+        normalizedKey: String,
+        inList: List<SummaryCategoryBreakdown>
+    ) {
         val idx = inList.indexOfFirst { it.normalizedKey == normalizedKey }
-        if (idx >= 0) {
-            scope.launch {
-                listState.animateScrollToItem(
-                    index = (baseCategoryHeaderCount + idx).coerceAtLeast(0),
-                    scrollOffset = 0
-                )
-            }
+        if (idx < 0) return
+        val targetIndex = (baseCategoryHeaderCount + idx).coerceAtLeast(0)
+        val alreadyVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == targetIndex }
+        if (alreadyVisible) return
+        val scrollTarget = (targetIndex - 2).coerceAtLeast(6)
+        scope.launch {
+            listState.animateScrollToItem(
+                index = scrollTarget,
+                scrollOffset = 0
+            )
         }
     }
 
@@ -1064,7 +1063,8 @@ fun SpendingSummaryScreen(
                         HistoricalSummaryTrendChart(
                             periodsReverseChron = snapshot.historyPeriods,
                             mode = settings.summaryHistoryChartMode,
-                            currCfg = currCfg
+                            currCfg = currCfg,
+                            cycleUnit = settings.summaryCycleUnit
                         )
                     }
 

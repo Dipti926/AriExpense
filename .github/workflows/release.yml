@@ -67,7 +67,7 @@ jobs:
       - name: Prepare universal APK artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.4.0}-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.4.1}-universal.apk
           ls -lh dist/
 
       - name: Upload APK artifact
@@ -84,29 +84,25 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.4.0 — All Spending Summary & Interactive Analytics
+          ## AriExpense v1.4.1 — All Spending Summary & Interactive Analytics
 
-          ### What's New
-          - **All Spending Summary Entry Points:** Added a sleek Material 3 Expressive **All Spending Summary** card on **More / Settings** and **Budgets**, plus a quick menu item on **Home** — 100% live from Room Database & DataStore with **zero paywalls / Pro gates**.
-          - **`Current` Summary Tab:**
-            - **Hero Net Total Card:** Semantic green/coral total honoring active currency (`en-IN` INR default) and `Net Total Style`, with transaction counts.
-            - **Expense vs. Income Row Card:** Interactive counts & totals that toggle quick filtering and sync the breakdown direction.
-            - **Scrubbable Balance & Cash Flow Chart:** Touch/drag crosshair with dashed gridlines, zero baseline, compact currency Y-axis labels, haptic ticks, and exact date/amount tooltip pill.
-            - **Stacked Comparison Bars:** Dual pill-shaped Outgoing vs. Incoming bars with clickable category segments.
-            - **Interactive Donut Chart with Perimeter Icon Callouts:** Multi-segment donut with collision-separated outer category icon badges; tap any slice or badge to highlight, read center totals/percentages, and scroll/highlight the matching category row.
-            - **Category Breakdown & Live Drill-Down:** Case-insensitively deduplicated categories (`< 1%` formatting included); tap any row to open a live drill-down sheet where edits/deletions recalculate instantly.
-            - **View All Transactions & Quick Add FAB:** Navigates to **Transactions** pre-filtered to the active Summary period with a dismissible period chip banner, plus an anchored `+` FAB for real-time updates.
-          - **`History` Summary Tab (Free):**
-            - **Interactive Historical Trend Chart:** Toggle between **Income vs. Expense Bars** and **Net Total Trend** line/area modes via the tune/options sheet (with tap/drag tooltip).
-            - **Reverse-Chronological Period Cards & Pagination:** Tap any period card (`Current Period`, `November 1`, `October 1`, …) to scope `Current` directly to that historical period, and tap **View More** to paginate older periods.
-          - **`Select Period` Sheet & Multi-Filters:** Configure `All Time`, `1M`/`3M`/`6M`/`1Y`, custom `Every [1..12] [day/week/month/year]` cycles beginning on any anchor date (persisted in DataStore), live search, Accounts/Categories/Type/Date-Range filters, and **Include Savings / Transfers in Outgoing** toggles.
+          ### What's New in v1.4.1
+          - **Animated Donut Rotation & Callout Ticks:** Tapping any category slice or perimeter icon badge smoothly rotates the selected slice toward the top, animates radial expansion, draws subtle connector ticks to outer icon badges, and preserves exact tap hit-testing while rotated.
+          - **Non-Jarring Smart Scrolling:** Selecting a category from the donut chart or stacked comparison bar skips scrolling when the row is already on-screen and otherwise scrolls gently while keeping the donut/header in view.
+          - **IST / Positive-Timezone Date Picker Fix:** `AriDatePickerHost` now seeds Material 3 `DatePicker` with UTC start-of-day millis matching the local calendar date so dates never shift backward by 1 day in India (`UTC+5:30`) or other positive timezones.
+          - **Multi-Year Axis Labels & Account Search:** `All Time` balance line charts spanning > 180 days display unambiguous `MMM 'yy` labels (e.g., `Jun '25`, `Dec '26`), `HistoricalSummaryTrendChart` adapts X-axis labels cleanly by cycle unit (`Now`, year, month, or `MMM d`), live search now matches `Account` names as well as titles/notes/categories, and the line chart scrub hint reads `Tap point again to clear`.
+
+          ### Included from v1.4.0
+          - **All Spending Summary** entry points on **More / Settings**, **Budgets**, and **Home** overflow menu — 100% live from Room & DataStore with **zero paywalls / Pro gates**.
+          - Full **`Current`** tab (Hero Net Total, interactive Expense vs. Income rows, scrubbable area line chart, clickable stacked comparison bars, interactive donut with perimeter callouts, deduplicated category breakdown with live drill-down, `View All Transactions` pre-filter, anchored `+` FAB).
+          - Full **`History`** tab (free trend chart with **Income vs. Expense Bars** / **Net Total Trend**, reverse-chronological period cards, `View More` pagination) and DataStore-persisted **`Select Period`** sheet & multi-filters.
 
           ### Seamless In-Place Update
           - Signed with the **same permanent release key** (`SHA-1: 8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`).
           - No Room schema bump needed (existing v3 database and cloud sync snapshots remain 100% compatible).
 
           ### Compatibility
-          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 9`, `versionName 1.4.0`).
+          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 10`, `versionName 1.4.1`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber

@@ -1,6 +1,7 @@
 package com.ariexpense.app.ui.components
 
 import android.graphics.Paint
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.ariexpense.app.data.settings.AnimationLevel
+import com.ariexpense.app.data.settings.SummaryCycleUnit
 import com.ariexpense.app.data.settings.SummaryHistoryChartMode
 import com.ariexpense.app.ui.state.HistoricalPeriodSummary
 import com.ariexpense.app.ui.state.SummaryCategoryBreakdown
@@ -119,7 +122,7 @@ fun InteractiveBalanceLineChart(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (scrubbedIndex == null) "Drag or tap along chart to inspect" else "Release or tap to clear",
+                        text = if (scrubbedIndex == null) "Drag or tap along chart to inspect" else "Tap point again to clear",
                         style = MaterialTheme.typography.labelSmall,
                         color = labelColor
                     )
@@ -624,7 +627,42 @@ fun InteractiveDonutWithCallouts(
         eligible.mapIndexed { idx, arc -> arc to adjustedAngles[idx] }
     }
 
-    val selectedBreakdown = slices.firstOrNull { it.breakdown.normalizedKey == selectedCategoryKey }?.breakdown
+    val selectedSlice = slices.firstOrNull { it.breakdown.normalizedKey == selectedCategoryKey }
+    val selectedBreakdown = selectedSlice?.breakdown
+
+    // Rotate selected slice smoothly to the top (-90 deg)
+    val rawTargetRotation = if (selectedSlice != null) {
+        var delta = -90f - selectedSlice.midAngleDeg
+        while (delta <= -180f) delta += 360f
+        while (delta > 180f) delta -= 360f
+        delta
+    } else {
+        0f
+    }
+    val rotationDeg = if (settings.animationLevel == AnimationLevel.NONE) {
+        rawTargetRotation
+    } else {
+        val animatedRot by animateFloatAsState(
+            targetValue = rawTargetRotation,
+            animationSpec = settings.floatSpringSpec(),
+            label = "donut_rotation"
+        )
+        animatedRot
+    }
+    val currentRotation by rememberUpdatedState(rotationDeg)
+
+    val selectionExpandAnim = remember { Animatable(0f) }
+    LaunchedEffect(selectedCategoryKey, settings.animationLevel) {
+        if (selectedCategoryKey == null) {
+            selectionExpandAnim.snapTo(0f)
+        } else if (settings.animationLevel == AnimationLevel.NONE) {
+            selectionExpandAnim.snapTo(1f)
+        } else {
+            selectionExpandAnim.snapTo(0f)
+            selectionExpandAnim.animateTo(1f, settings.floatSpringSpec())
+        }
+    }
+    val expandFactor = selectionExpandAnim.value
 
     val animProgress = if (settings.animationLevel == AnimationLevel.NONE) {
         1f
@@ -662,8 +700,32 @@ fun InteractiveDonutWithCallouts(
             val orbitRadiusPx = with(density) { badgeOrbitRadiusDp.toPx() }
             val badgeHalfPx = with(density) { (badgeSizeDp / 2).toPx() }
 
-            val hitOuterPx = donutPx / 2f + with(density) { 12.dp.toPx() }
+            val hitOuterPx = donutPx / 2f + with(density) { 14.dp.toPx() }
             val hitInnerPx = donutPx / 2f - strokeBasePx - with(density) { 12.dp.toPx() }
+
+            // Subtle connector ticks linking each slice's outer arc to its perimeter callout badge
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val canvasCenter = Offset(size.width / 2f, size.height / 2f)
+                val arcOuterBase = donutPx / 2f
+                val badgeEdgeRadius = orbitRadiusPx - badgeHalfPx
+                calloutItems.forEach { (arc, placedAngleDeg) ->
+                    val isSelected = selectedCategoryKey == arc.breakdown.normalizedKey
+                    val isDimmed = selectedCategoryKey != null && !isSelected
+                    val expandPx = if (isSelected) with(density) { 7.dp.toPx() } * expandFactor else 0f
+                    val startR = arcOuterBase + expandPx * 0.5f + with(density) { 2.dp.toPx() }
+                    val endR = (badgeEdgeRadius - with(density) { 2.dp.toPx() }).coerceAtLeast(startR)
+                    val rad = (placedAngleDeg + rotationDeg) * (PI / 180.0)
+                    val cosA = cos(rad).toFloat()
+                    val sinA = sin(rad).toFloat()
+                    drawLine(
+                        color = Color(arc.breakdown.colorHex).copy(alpha = if (isDimmed) 0.15f else 0.55f),
+                        start = Offset(canvasCenter.x + cosA * startR, canvasCenter.y + sinA * startR),
+                        end = Offset(canvasCenter.x + cosA * endR, canvasCenter.y + sinA * endR),
+                        strokeWidth = if (isSelected) with(density) { 2.dp.toPx() } else with(density) { 1.25.dp.toPx() },
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
 
             Canvas(
                 modifier = Modifier
@@ -681,8 +743,9 @@ fun InteractiveDonutWithCallouts(
                                 return@detectTapGestures
                             }
                             if (dist <= hitOuterPx) {
-                                var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                                if (deg < -90f) deg += 360f
+                                var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat() - currentRotation
+                                while (deg < -90f) deg += 360f
+                                while (deg >= 270f) deg -= 360f
                                 val hit = slices.firstOrNull { arc ->
                                     deg >= arc.startAngleDeg && deg < arc.startAngleDeg + arc.sweepAngleDeg
                                 }
@@ -700,7 +763,7 @@ fun InteractiveDonutWithCallouts(
                 slices.forEach { arc ->
                     val isSelected = selectedCategoryKey == arc.breakdown.normalizedKey
                     val isDimmed = selectedCategoryKey != null && !isSelected
-                    val expandPx = if (isSelected) with(density) { 7.dp.toPx() } else 0f
+                    val expandPx = if (isSelected) with(density) { 7.dp.toPx() } * expandFactor else 0f
                     val drawStroke = strokeBasePx + expandPx
                     val gapDeg = if (slices.size > 1) 2.2f else 0f
                     val sweep = ((arc.sweepAngleDeg * animProgress) - gapDeg).coerceAtLeast(1.2f)
@@ -709,7 +772,7 @@ fun InteractiveDonutWithCallouts(
 
                     drawArc(
                         color = Color(arc.breakdown.colorHex).copy(alpha = if (isDimmed) 0.28f else 1f),
-                        startAngle = arc.startAngleDeg,
+                        startAngle = arc.startAngleDeg + rotationDeg,
                         sweepAngle = sweep,
                         useCenter = false,
                         topLeft = Offset(topLeftOffset, topLeftOffset),
@@ -719,9 +782,9 @@ fun InteractiveDonutWithCallouts(
                 }
             }
 
-            // Perimeter CategoryIconBadge callouts
+            // Perimeter CategoryIconBadge callouts (rotate cleanly with donut)
             calloutItems.forEach { (arc, placedAngleDeg) ->
-                val rad = placedAngleDeg * (PI / 180.0)
+                val rad = (placedAngleDeg + rotationDeg) * (PI / 180.0)
                 val bx = (centerX + cos(rad) * orbitRadiusPx - badgeHalfPx).roundToInt()
                 val by = (centerY + sin(rad) * orbitRadiusPx - badgeHalfPx).roundToInt()
                 val isSelected = selectedCategoryKey == arc.breakdown.normalizedKey
@@ -816,6 +879,7 @@ fun HistoricalSummaryTrendChart(
     periodsReverseChron: List<HistoricalPeriodSummary>,
     mode: SummaryHistoryChartMode,
     currCfg: CurrencyFormatConfig,
+    cycleUnit: SummaryCycleUnit = SummaryCycleUnit.MONTH,
     modifier: Modifier = Modifier
 ) {
     val settings = LocalAppSettings.current
@@ -998,6 +1062,20 @@ fun HistoricalSummaryTrendChart(
 
                 val slotW = chartW / chronological.size.coerceAtLeast(1)
 
+                val formatPeriodAxisLabel: (HistoricalPeriodSummary) -> String = { period ->
+                    when {
+                        period.window.isCurrent -> "Now"
+                        cycleUnit == SummaryCycleUnit.YEAR -> period.window.startDate.year.toString()
+                        cycleUnit == SummaryCycleUnit.MONTH -> period.window.startDate.month.name.take(3)
+                            .lowercase().replaceFirstChar { it.uppercase() }
+                        else -> {
+                            val mon = period.window.startDate.month.name.take(3)
+                                .lowercase().replaceFirstChar { it.uppercase() }
+                            "$mon ${period.window.startDate.dayOfMonth}"
+                        }
+                    }
+                }
+
                 if (mode == SummaryHistoryChartMode.INCOME_VS_EXPENSE) {
                     val maxVal = max(
                         chronological.maxOf { max(it.expenseTotal, it.incomeTotal) },
@@ -1061,11 +1139,8 @@ fun HistoricalSummaryTrendChart(
                         }
 
                         if (idx % labelStep == 0 || idx == chronological.lastIndex) {
-                            val shortLbl = if (period.window.isCurrent) "Now"
-                            else period.window.startDate.month.name.take(3).lowercase()
-                                .replaceFirstChar { it.uppercase() }
                             drawContext.canvas.nativeCanvas.drawText(
-                                shortLbl,
+                                formatPeriodAxisLabel(period),
                                 cx,
                                 size.height - 4f,
                                 xPaint
@@ -1158,11 +1233,8 @@ fun HistoricalSummaryTrendChart(
                         }
                         drawCircle(color = dotColor, radius = if (isSel) 8.5f else 6f, center = pt)
                         if (idx % labelStep == 0 || idx == chronological.lastIndex) {
-                            val shortLbl = if (period.window.isCurrent) "Now"
-                            else period.window.startDate.month.name.take(3).lowercase()
-                                .replaceFirstChar { it.uppercase() }
                             drawContext.canvas.nativeCanvas.drawText(
-                                shortLbl,
+                                formatPeriodAxisLabel(period),
                                 pt.x,
                                 size.height - 4f,
                                 xPaint
