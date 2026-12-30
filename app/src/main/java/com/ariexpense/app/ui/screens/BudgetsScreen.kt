@@ -1,15 +1,22 @@
 package com.ariexpense.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,10 +24,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +58,10 @@ import com.ariexpense.app.ui.theme.LocalAriHaptics
 import com.ariexpense.app.util.CurrencyFormatConfig
 import com.ariexpense.app.util.CurrencyFormatter
 import com.ariexpense.app.util.DateUtils
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 
 @Composable
@@ -54,39 +70,81 @@ fun BudgetsScreen(
     onEditOverallBudget: () -> Unit,
     onEditCategoryBudget: (CategorySpendingSummary) -> Unit,
     onOpenSummary: () -> Unit = {},
+    showBackButton: Boolean = false,
+    onBack: () -> Unit = {},
+    onOpenDataManager: () -> Unit = {},
+    onAddBudgetClick: () -> Unit = onEditOverallBudget,
     modifier: Modifier = Modifier
 ) {
+    val cs = MaterialTheme.colorScheme
     val settings = LocalAppSettings.current
     val haptics = LocalAriHaptics.current
     val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val today = LocalDate.now()
+    val ym = runCatching { YearMonth.parse(state.currentMonthKey) }.getOrDefault(YearMonth.from(today))
+    val daysInMonth = ym.lengthOfMonth()
+    val dayOfMonth = if (YearMonth.from(today) == ym) today.dayOfMonth else daysInMonth
+    val todayFraction = (dayOfMonth.toFloat() / daysInMonth.toFloat()).coerceIn(0.08f, 0.92f)
+    val daysRemaining = (daysInMonth - dayOfMonth).coerceAtLeast(0)
+    val cycleRangeText = "${ym.atDay(1).format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))} – ${ym.atEndOfMonth().format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))}"
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 104.dp),
+            .background(cs.background),
+        contentPadding = PaddingValues(
+            start = 18.dp,
+            end = 18.dp,
+            top = 16.dp,
+            bottom = if (showBackButton) 36.dp else 120.dp + navBottom
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = stringResource(R.string.nav_budgets),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                text = DateUtils.formatMonthLabel(state.currentMonthKey) + " • Tap any card to adjust limit",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (showBackButton) {
+                    IconButton(onClick = {
+                        haptics.tap()
+                        onBack()
+                    }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = cs.onBackground)
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.nav_budgets),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = DateUtils.formatMonthLabel(state.currentMonthKey) + " • Tap any card to adjust limit",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant
+                    )
+                }
+                if (showBackButton) {
+                    IconButton(onClick = {
+                        haptics.tap()
+                        onOpenDataManager()
+                    }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit or reorder budgets", tint = cs.onBackground)
+                    }
+                }
+            }
         }
 
-        // Overall Monthly Target Card
+        // Expressive Gradient-Header Hero Budget Card with Today pill
         item {
             val isOver = state.isOverBudget
-            val accent = if (isOver) CoralPrimary else MaterialTheme.colorScheme.primary
+            val accent = if (isOver) CoralPrimary else cs.primary
+            val pct = (state.budgetRatio * 100f).toInt()
             Surface(
                 shape = RoundedCornerShape(ExpressiveRadii.HeroCard),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = cs.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(ExpressiveRadii.HeroCard))
@@ -95,54 +153,117 @@ fun BudgetsScreen(
                         onEditOverallBudget()
                     }
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        accent.copy(alpha = 0.28f),
+                                        cs.primaryContainer.copy(alpha = 0.22f)
+                                    )
+                                )
+                            )
+                            .padding(horizontal = 20.dp, vertical = 16.dp)
                     ) {
-                        Text(
-                            text = "Monthly Target",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Edit monthly budget",
-                            tint = accent,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Budget",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onSurface
+                                )
+                                Text(
+                                    text = if (isOver) {
+                                        "${CurrencyFormatter.formatAmount(abs(state.budgetRemaining), currCfg, showDecimals = false)} overspent of ${CurrencyFormatter.formatAmount(state.overallBudgetLimit, currCfg, showDecimals = false)}"
+                                    } else {
+                                        "${CurrencyFormatter.formatAmount(state.budgetRemaining, currCfg, showDecimals = false)} remaining of ${CurrencyFormatter.formatAmount(state.overallBudgetLimit, currCfg, showDecimals = false)}"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = cs.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = {
+                                haptics.tap()
+                                onOpenSummary()
+                            }) {
+                                Icon(Icons.Rounded.History, contentDescription = "Budget history", tint = accent)
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = CurrencyFormatter.formatAmount(state.overallBudgetLimit, currCfg, showDecimals = false),
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = accent
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    ExpressiveProgressBar(
-                        ratio = state.budgetRatio,
-                        barColor = accent,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = "Spent ${CurrencyFormatter.formatAmount(state.currentMonthExpense, currCfg, showDecimals = false)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = if (isOver) "Over by ${CurrencyFormatter.formatAmount(abs(state.budgetRemaining), currCfg, showDecimals = false)}"
-                            else "${CurrencyFormatter.formatAmount(state.budgetRemaining, currCfg, showDecimals = false)} left",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = accent
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = CurrencyFormatter.formatAmount(state.currentMonthExpense, currCfg, showDecimals = false),
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = accent
+                            )
+                            Text(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = accent
+                            )
+                        }
+
+                        // Progress bar with floating Today pill marker
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val pillOffsetX = ((maxWidth * todayFraction) - 24.dp)
+                                .coerceIn(0.dp, (maxWidth - 48.dp).coerceAtLeast(0.dp))
+                            Column {
+                                Surface(
+                                    shape = RoundedCornerShape(ExpressiveRadii.Pill),
+                                    color = cs.surfaceContainerHighest,
+                                    modifier = Modifier.offset(x = pillOffsetX)
+                                ) {
+                                    Text(
+                                        text = "Today",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = cs.onSurface,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                ExpressiveProgressBar(
+                                    ratio = state.budgetRatio,
+                                    barColor = accent,
+                                    trackColor = cs.surfaceContainerHighest
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = cycleRangeText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = cs.onSurfaceVariant
+                            )
+                            Text(
+                                text = "$daysRemaining day${if (daysRemaining == 1) "" else "s"} left",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                        }
                     }
                 }
             }
@@ -280,6 +401,31 @@ fun BudgetsScreen(
                         ratio = ratio,
                         barColor = barColor,
                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    )
+                }
+            }
+        }
+
+        item(key = "add_budget_card") {
+            Surface(
+                shape = RoundedCornerShape(ExpressiveRadii.Card),
+                color = cs.surfaceContainerLow,
+                border = BorderStroke(1.5.dp, cs.outlineVariant.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp)
+                    .clip(RoundedCornerShape(ExpressiveRadii.Card))
+                    .clickable {
+                        haptics.confirm()
+                        onAddBudgetClick()
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "Add budget",
+                        tint = cs.primary,
+                        modifier = Modifier.size(30.dp)
                     )
                 }
             }

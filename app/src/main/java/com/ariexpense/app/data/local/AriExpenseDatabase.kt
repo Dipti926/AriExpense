@@ -15,11 +15,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScheduledTransactionEntity::class,
         PinnedTransactionEntity::class,
         BudgetEntity::class,
+        SubscriptionEntity::class,
+        GoalEntity::class,
+        LoanEntity::class,
         WealthItemEntity::class,
         WealthSnapshotEntity::class,
         UserPreferenceEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AriExpenseDatabase : RoomDatabase() {
@@ -29,11 +32,65 @@ abstract class AriExpenseDatabase : RoomDatabase() {
     abstract fun scheduledTransactionDao(): ScheduledTransactionDao
     abstract fun pinnedTransactionDao(): PinnedTransactionDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun subscriptionDao(): SubscriptionDao
+    abstract fun goalDao(): GoalDao
+    abstract fun loanDao(): LoanDao
     abstract fun wealthDao(): WealthDao
     abstract fun preferenceDao(): PreferenceDao
 
     companion object {
         private const val DB_NAME = "ariexpense.db"
+
+        /**
+         * Defensive non-destructive v1 -> v2 baseline migration for legacy installs.
+         * Never drops or clears user data.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `wealth_items` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `subtitle` TEXT NOT NULL,
+                        `bucketType` TEXT NOT NULL,
+                        `iconKey` TEXT NOT NULL,
+                        `colorHex` INTEGER NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `isDeleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `wealth_snapshots` (
+                        `id` TEXT NOT NULL,
+                        `monthKey` TEXT NOT NULL,
+                        `wealthItemId` TEXT NOT NULL,
+                        `value` REAL NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `isDeleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_wealth_snapshots_monthKey_wealthItemId` ON `wealth_snapshots` (`monthKey`, `wealthItemId`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `user_preferences` (
+                        `key` TEXT NOT NULL,
+                        `value` TEXT NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`key`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
 
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -84,6 +141,81 @@ abstract class AriExpenseDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `accounts` ADD COLUMN `sortOrder` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `budgets` ADD COLUMN `sortOrder` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `createdAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `transactions` SET `createdAt` = `updatedAt` WHERE `createdAt` = 0")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `subscriptions` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `categoryId` TEXT NOT NULL,
+                        `accountId` TEXT NOT NULL,
+                        `billingCycle` TEXT NOT NULL,
+                        `nextBillingDate` INTEGER NOT NULL,
+                        `autoPay` INTEGER NOT NULL,
+                        `isActive` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `isDeleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_subscriptions_nextBillingDate` ON `subscriptions` (`nextBillingDate`)"
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `goals` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `targetAmount` REAL NOT NULL,
+                        `savedAmount` REAL NOT NULL,
+                        `targetDate` INTEGER,
+                        `iconName` TEXT NOT NULL,
+                        `colorHex` INTEGER NOT NULL,
+                        `transactionCount` INTEGER NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `isDeleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `loans` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `personOrLender` TEXT NOT NULL,
+                        `loanCategory` TEXT NOT NULL,
+                        `direction` TEXT NOT NULL,
+                        `principalAmount` REAL NOT NULL,
+                        `paidAmount` REAL NOT NULL,
+                        `interestRate` REAL NOT NULL,
+                        `startDate` INTEGER NOT NULL,
+                        `dueDate` INTEGER,
+                        `isSettled` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        `isDeleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AriExpenseDatabase? = null
 
@@ -94,8 +226,7 @@ abstract class AriExpenseDatabase : RoomDatabase() {
                     AriExpenseDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_2_3)
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

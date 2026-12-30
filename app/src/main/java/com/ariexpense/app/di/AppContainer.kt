@@ -56,6 +56,9 @@ class AppContainer(private val appContext: Context) {
         scheduledTransactionDao = database.scheduledTransactionDao(),
         pinnedTransactionDao = database.pinnedTransactionDao(),
         budgetDao = database.budgetDao(),
+        subscriptionDao = database.subscriptionDao(),
+        goalDao = database.goalDao(),
+        loanDao = database.loanDao(),
         onLocalDataChanged = onLocalDataChanged
     )
 

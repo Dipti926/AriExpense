@@ -12,16 +12,21 @@ import androidx.compose.material.icons.automirrored.twotone.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DonutLarge
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.ShoppingBasket
@@ -30,16 +35,21 @@ import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.DonutLarge
+import androidx.compose.material.icons.outlined.Flight
+import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MedicalServices
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.ShoppingBasket
@@ -48,16 +58,21 @@ import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.DonutLarge
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MedicalServices
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.ShoppingBasket
@@ -66,16 +81,21 @@ import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.twotone.AccountBalance
 import androidx.compose.material.icons.twotone.AccountBalanceWallet
 import androidx.compose.material.icons.twotone.CreditCard
+import androidx.compose.material.icons.twotone.Devices
 import androidx.compose.material.icons.twotone.DirectionsCar
 import androidx.compose.material.icons.twotone.DonutLarge
+import androidx.compose.material.icons.twotone.Flight
+import androidx.compose.material.icons.twotone.Handshake
 import androidx.compose.material.icons.twotone.Home
 import androidx.compose.material.icons.twotone.MedicalServices
 import androidx.compose.material.icons.twotone.MoreHoriz
 import androidx.compose.material.icons.twotone.Movie
 import androidx.compose.material.icons.twotone.Payments
 import androidx.compose.material.icons.twotone.PieChart
+import androidx.compose.material.icons.twotone.Repeat
 import androidx.compose.material.icons.twotone.Restaurant
 import androidx.compose.material.icons.twotone.Savings
+import androidx.compose.material.icons.twotone.School
 import androidx.compose.material.icons.twotone.Shield
 import androidx.compose.material.icons.twotone.ShoppingBag
 import androidx.compose.material.icons.twotone.ShoppingBasket
@@ -107,6 +127,11 @@ object IconProvider {
             "donut_large" -> Icons.Rounded.DonutLarge
             "wallet" -> Icons.Rounded.AccountBalanceWallet
             "more_horiz" -> Icons.Rounded.MoreHoriz
+            "flight" -> Icons.Rounded.Flight
+            "school" -> Icons.Rounded.School
+            "devices" -> Icons.Rounded.Devices
+            "repeat" -> Icons.Rounded.Repeat
+            "handshake" -> Icons.Rounded.Handshake
             else -> Icons.Rounded.Payments
         }
         IconStyle.OUTLINED -> when (key) {
@@ -130,6 +155,11 @@ object IconProvider {
             "donut_large" -> Icons.Outlined.DonutLarge
             "wallet" -> Icons.Outlined.AccountBalanceWallet
             "more_horiz" -> Icons.Outlined.MoreHoriz
+            "flight" -> Icons.Outlined.Flight
+            "school" -> Icons.Outlined.School
+            "devices" -> Icons.Outlined.Devices
+            "repeat" -> Icons.Outlined.Repeat
+            "handshake" -> Icons.Outlined.Handshake
             else -> Icons.Outlined.Payments
         }
         IconStyle.FILLED -> when (key) {
@@ -153,6 +183,11 @@ object IconProvider {
             "donut_large" -> Icons.Filled.DonutLarge
             "wallet" -> Icons.Filled.AccountBalanceWallet
             "more_horiz" -> Icons.Filled.MoreHoriz
+            "flight" -> Icons.Filled.Flight
+            "school" -> Icons.Filled.School
+            "devices" -> Icons.Filled.Devices
+            "repeat" -> Icons.Filled.Repeat
+            "handshake" -> Icons.Filled.Handshake
             else -> Icons.Filled.Payments
         }
         IconStyle.TWO_TONE -> when (key) {
@@ -176,6 +211,11 @@ object IconProvider {
             "donut_large" -> Icons.TwoTone.DonutLarge
             "wallet" -> Icons.TwoTone.AccountBalanceWallet
             "more_horiz" -> Icons.TwoTone.MoreHoriz
+            "flight" -> Icons.TwoTone.Flight
+            "school" -> Icons.TwoTone.School
+            "devices" -> Icons.TwoTone.Devices
+            "repeat" -> Icons.TwoTone.Repeat
+            "handshake" -> Icons.TwoTone.Handshake
             else -> Icons.TwoTone.Payments
         }
     }

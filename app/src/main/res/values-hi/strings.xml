@@ -49,6 +49,20 @@
     <string name="widget_budget_label">AriExpense बजट</string>
     <string name="widget_budget_desc">मासिक या श्रेणी बजट प्रगति को ट्रैक करता है</string>
 
+    <!-- More Hub & Features -->
+    <string name="more_settings_title">सेटिंग्स और कस्टमाइज़ेशन</string>
+    <string name="more_settings_subtitle">थीम, भाषा, CSV इंपोर्ट/एक्सपोर्ट</string>
+    <string name="more_calendar">कैलेंडर</string>
+    <string name="more_activity_log">गतिविधि लॉग</string>
+    <string name="more_subscriptions">सब्सक्रिप्शन</string>
+    <string name="more_scheduled">निर्धारित</string>
+    <string name="more_goals">लक्ष्य</string>
+    <string name="more_loans">ऋण</string>
+    <string name="more_accounts">खाते</string>
+    <string name="more_budgets">बजट</string>
+    <string name="more_data_manager_title">डेटा संपादित, हटाएं और क्रमबद्ध करें</string>
+    <string name="more_data_manager_subtitle">खाते, श्रेणी, शीर्षक, बजट, लक्ष्य, ऋण के लिए</string>
+
     <!-- Notifications -->
     <string name="notif_channel_bills">निर्धारित बिल रिमाइंडर</string>
     <string name="notif_channel_bills_desc">आगामी आवर्ती और निर्धारित लेनदेन के लिए रिमाइंडर</string>

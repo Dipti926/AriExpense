@@ -1,4 +1,27 @@
-# AriExpense — Development Progress (`v1.4.1`)
+# AriExpense — Development Progress (`v1.5.0`)
+
+## Complete More Hub, 9 Interactive Screens & Frosted Glass Navigation (`v1.5.0`)
+- **`MoreHubScreen.kt` (Re-routed Root of `More` Tab):**
+  - Preserves existing `GoogleAccountSyncCard` (extracted into `SettingsComponents.kt`) with working Google Sign-In & `Sync Now`, plus `Settings & Customization` routing to preserved `SettingsHubScreen` (`settings/home` with back arrow), `All Spending Summary`, a 2×4 interactive grid (**Calendar**, **Activity Log**, **Subscriptions**, **Scheduled**, **Goals**, **Loans**, **Accounts**, **Budgets**), and **Edit, Delete, and Reorder Data** — zero Cashew branding/clutter.
+- **9 Live Room-Backed Feature Screens (`ui/screens/more/` + upgraded `ScheduledTransactionsScreen` & `BudgetsScreen`):**
+  - `CalendarScreen.kt`: scrollable month tabs, summary pill (`▼ Expense`, `▲ Income`, `= Net`), 7-col grid honoring `FirstWeekday`, search & account filter menu, day transaction sheet, and date-seeded quick-add.
+  - `ActivityLogScreen.kt`: ordered by `updatedAt DESC` (fallback `createdAt DESC`), relative modification headers, Unicode title rendering, info dialog, and tap-to-edit.
+  - `SubscriptionsScreen.kt`: `SubscriptionEntity` CRUD, `Monthly` / `Yearly` / `Total` normalized totals, pause/resume, quick-pay logging, and dark vector `ExpressiveEmptyStateCard`.
+  - `ScheduledTransactionsScreen.kt`: upgraded existing `scheduled_transactions` view with centered total, `Averaged monthly upcoming`, period pills, `All` / `Upcoming` / `Overdue` filter + search, empty state, and Settings->Transactions auto-pay/confirm wiring.
+  - `GoalsScreen.kt`: `GoalEntity` CRUD, outlined `+` card, starter `Example Goals` (`Trip Savings Jar`, `Car Loan Payment`), progress bars, and contribution/withdrawal dialogs optionally posting to accounts.
+  - `LoansScreen.kt`: `LoanEntity` CRUD, `One Time` / `Long Term` toggle, net outstanding balance, `All` / `Lent` / `Borrowed` filter + search, repayment progress, and Record Repayment / Mark Settled actions.
+  - `AccountsScreen.kt`: left accent bars, `Primary` pill, live balances, view filtered transactions, edit, adjust balance, set primary, delete, and outlined `+` card.
+  - `BudgetsScreen.kt`: supports both root tab and `More -> Budgets` with gradient-header hero card, floating `Today` pill, cycle range, days remaining, and outlined `+` card opening `AddBudgetSheet`.
+  - `DataManagerScreen.kt`: 6 scrollable tabs (`Accounts`, `Categories`, `Titles`, `Budgets`, `Goals`, `Loans`), drag-to-reorder persisting `sortOrder` in Room, edit dialogs, and affected-tx delete confirmations.
+- **Material You Wallpaper-Tinted Frosted Glass Bottom Navigation Bar (`AriExpenseNav.kt`):**
+  - Powered by **Haze** (`hazeEffect` + `HazeMaterials.thin`) with real `RenderEffect` blur on Android 12+ (API 31+) and multi-stop translucent gradient scrim fallback on Android 8–11 (API 26–30).
+  - Full-bleed edge-to-edge layering (`hazeSource` in `MainActivity.kt`) with elevated FAB/Snackbar and safe `navigationBars` bottom insets across all root tabs.
+- **Non-Destructive Room `v3 → v4` Migration & Cloud Sync v3:**
+  - Removed `.fallbackToDestructiveMigration()` from `AriExpenseDatabase.kt` and added `MIGRATION_1_2` and `MIGRATION_3_4` (`accounts.sortOrder`, `budgets.sortOrder`, `transactions.createdAt` + backfill, `subscriptions`+index, `goals`, `loans`).
+  - Upgraded `CloudSyncSnapshot` to `schemaVersion = 3` (fully backward-compatible with v1/v2 snapshots) and updated `ExternalExportSummary` counts.
+- **Tests & Versioning:** Added `MoreFeaturesEngineTest.kt`, added `more_*` strings in `values`, `values-bn`, and `values-hi`, bumped to `versionCode = 11`, `versionName = "1.5.0"`.
+
+---
 
 ## All Spending Summary & Interactive Analytics (`v1.4.0` → `v1.4.1`)
 - **v1.4.1 Polish & Correctness Fixes:**

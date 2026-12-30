@@ -49,6 +49,20 @@
     <string name="widget_budget_label">AriExpense Budget</string>
     <string name="widget_budget_desc">Tracks your monthly or category budget progress</string>
 
+    <!-- More Hub & Features -->
+    <string name="more_settings_title">Settings &amp; Customization</string>
+    <string name="more_settings_subtitle">Theme, Language, Import/Export CSV</string>
+    <string name="more_calendar">Calendar</string>
+    <string name="more_activity_log">Activity Log</string>
+    <string name="more_subscriptions">Subscriptions</string>
+    <string name="more_scheduled">Scheduled</string>
+    <string name="more_goals">Goals</string>
+    <string name="more_loans">Loans</string>
+    <string name="more_accounts">Accounts</string>
+    <string name="more_budgets">Budgets</string>
+    <string name="more_data_manager_title">Edit, Delete, and Reorder Data</string>
+    <string name="more_data_manager_subtitle">For accounts, categories, titles, budgets, goals, loans</string>
+
     <!-- Notifications -->
     <string name="notif_channel_bills">Scheduled Bill Reminders</string>
     <string name="notif_channel_bills_desc">Reminders for upcoming recurring &amp; scheduled transactions</string>

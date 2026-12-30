@@ -43,7 +43,10 @@ data class ExternalExportSummary(
     val wealthItemCount: Int,
     val wealthSnapshotCount: Int,
     val scheduledTransactionCount: Int,
-    val pinnedTransactionCount: Int
+    val pinnedTransactionCount: Int,
+    val subscriptionCount: Int = 0,
+    val goalCount: Int = 0,
+    val loanCount: Int = 0
 )
 
 /**
@@ -206,7 +209,10 @@ object ExternalDataExporters {
                 wealthItemCount = snapshot.wealthItems.count { !it.isDeleted },
                 wealthSnapshotCount = snapshot.wealthSnapshots.count { !it.isDeleted },
                 scheduledTransactionCount = snapshot.scheduledTransactions.count { !it.isDeleted },
-                pinnedTransactionCount = snapshot.pinnedTransactions.count { !it.isDeleted }
+                pinnedTransactionCount = snapshot.pinnedTransactions.count { !it.isDeleted },
+                subscriptionCount = snapshot.subscriptions.count { !it.isDeleted },
+                goalCount = snapshot.goals.count { !it.isDeleted },
+                loanCount = snapshot.loans.count { !it.isDeleted }
             ),
             monthlyNetWorth = monthlyNetWorth.map { MonthlyNetWorthExportPoint(it.label, it.value) },
             settings = settings,

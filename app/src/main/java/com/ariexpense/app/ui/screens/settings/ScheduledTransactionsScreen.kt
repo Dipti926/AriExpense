@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,6 +47,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import com.ariexpense.app.ui.components.ExpressiveEmptyStateCard
+import com.ariexpense.app.ui.state.ScheduledFilterMode
+import com.ariexpense.app.ui.state.SubscriptionPeriodMode
+import com.ariexpense.app.ui.state.computeScheduledTotal
+import com.ariexpense.app.ui.state.filterScheduled
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import com.ariexpense.app.data.local.ScheduledTransactionEntity
 import com.ariexpense.app.data.model.RecurrenceFrequency
 import com.ariexpense.app.data.model.TransactionType
@@ -85,6 +99,7 @@ fun ScheduledTransactionsScreen(
     onMarkPaid: (ScheduledTransactionEntity, Double?) -> Unit,
     onDelete: (String) -> Unit
 ) {
+    val cs = MaterialTheme.colorScheme
     val settings = LocalAppSettings.current
     val haptics = LocalAriHaptics.current
     val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
@@ -98,6 +113,18 @@ fun ScheduledTransactionsScreen(
 
     var showAddDialog by remember { mutableStateOf(false) }
     var confirmItem by remember { mutableStateOf<ScheduledTransactionEntity?>(null) }
+    var periodMode by remember { mutableStateOf(SubscriptionPeriodMode.MONTHLY) }
+    var filterMode by remember { mutableStateOf(ScheduledFilterMode.ALL) }
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val nowMillis = remember(state.scheduledTransactions) { System.currentTimeMillis() }
+    val totalAmount = remember(state.scheduledTransactions, periodMode) {
+        computeScheduledTotal(state.scheduledTransactions, periodMode)
+    }
+    val visibleItems = remember(state.scheduledTransactions, filterMode, searchQuery, nowMillis) {
+        filterScheduled(state.scheduledTransactions, filterMode, searchQuery, nowMillis)
+    }
 
     confirmItem?.let { sched ->
         var amtInput by remember(sched.id) {
@@ -242,15 +269,17 @@ fun ScheduledTransactionsScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = cs.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
                     haptics.tap()
                     showAddDialog = true
                 },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                shape = RoundedCornerShape(ExpressiveRadii.Fab),
+                containerColor = cs.primary,
+                contentColor = cs.onPrimary
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = "Add scheduled bill")
             }
@@ -265,57 +294,151 @@ fun ScheduledTransactionsScreen(
         ) {
             item {
                 SettingsScreenHeader(
-                    title = "Scheduled Bills",
+                    title = "Scheduled",
                     subtitle = "Recurring bills, reminders & auto-pay rules",
                     onBack = onBack
                 )
             }
-            if (state.scheduledTransactions.isEmpty()) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(ExpressiveRadii.Card),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("No scheduled transactions yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                "Add recurring rent, electricity, subscriptions, or SIPs to automate tracking and reminders.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = CurrencyFormatter.formatAmountAuto(totalAmount, currCfg),
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = cs.onBackground,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = when (periodMode) {
+                            SubscriptionPeriodMode.MONTHLY -> "Averaged monthly upcoming"
+                            SubscriptionPeriodMode.YEARLY -> "Projected yearly upcoming"
+                            SubscriptionPeriodMode.TOTAL -> "Total scheduled bills"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SubscriptionPeriodMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = periodMode == mode,
+                                onClick = {
+                                    haptics.tick()
+                                    periodMode = mode
+                                },
+                                label = { Text(mode.label, fontWeight = FontWeight.SemiBold) },
+                                shape = RoundedCornerShape(ExpressiveRadii.Pill)
                             )
                         }
                     }
                 }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        ScheduledFilterMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = filterMode == mode,
+                                onClick = {
+                                    haptics.tick()
+                                    filterMode = mode
+                                },
+                                label = { Text(mode.label, maxLines = 1) },
+                                shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (showSearch) cs.primaryContainer else cs.surfaceContainer,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                haptics.tap()
+                                showSearch = !showSearch
+                                if (!showSearch) searchQuery = ""
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (showSearch) Icons.Rounded.Close else Icons.Rounded.Search,
+                                contentDescription = "Search scheduled",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            if (showSearch) {
+                item {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search scheduled bills") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(ExpressiveRadii.Pill),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            if (visibleItems.isEmpty()) {
+                item {
+                    ExpressiveEmptyStateCard(
+                        title = "No transactions found",
+                        subtitle = "Add recurring rent, electricity, or SIPs to automate reminders and auto-pay."
+                    )
+                }
             } else {
-                items(state.scheduledTransactions, key = { it.id }) { sched ->
+                items(visibleItems, key = { it.id }) { sched ->
                     val acc = accountMap[sched.accountId]
                     val freq = runCatching { RecurrenceFrequency.valueOf(sched.recurrence) }.getOrDefault(RecurrenceFrequency.MONTHLY)
+                    val isOverdue = sched.isActive && sched.nextDueAt < nowMillis
                     Surface(
                         shape = RoundedCornerShape(ExpressiveRadii.GridTile),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = cs.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SettingsIconBox(icon = Icons.Rounded.CalendarMonth, tint = MaterialTheme.colorScheme.primary)
+                            SettingsIconBox(
+                                icon = Icons.Rounded.CalendarMonth,
+                                tint = if (isOverdue) CoralPrimary else cs.primary
+                            )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(sched.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text(
                                     "${CurrencyFormatter.formatAmountAuto(sched.amount, currCfg)} • ${freq.label} • ${acc?.name ?: "Account"}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = cs.onSurfaceVariant
                                 )
                                 Text(
-                                    if (sched.isActive) "Due ${DateUtils.formatDate(sched.nextDueAt, dtCfg)}" else "Completed",
+                                    when {
+                                        !sched.isActive -> "Completed"
+                                        isOverdue -> "Overdue • ${DateUtils.formatDate(sched.nextDueAt, dtCfg)}"
+                                        else -> "Due ${DateUtils.formatDate(sched.nextDueAt, dtCfg)}"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (sched.isActive) SageBright else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = when {
+                                        !sched.isActive -> cs.onSurfaceVariant
+                                        isOverdue -> CoralPrimary
+                                        else -> SageBright
+                                    }
                                 )
                             }
                             if (sched.isActive) {

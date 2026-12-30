@@ -16,8 +16,8 @@ android {
         applicationId = "com.ariexpense.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.4.1"
+        versionCode = 11
+        versionName = "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -132,6 +132,8 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.haze)
+    implementation(libs.haze.materials)
 
     // Local persistence (Room + Coroutines/Flow)
     implementation(libs.androidx.room.runtime)

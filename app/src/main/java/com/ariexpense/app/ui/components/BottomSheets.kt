@@ -101,6 +101,7 @@ fun AddEditTransactionSheet(
     accounts: List<AccountEntity>,
     categories: List<CategoryEntity>,
     defaultAccountId: String?,
+    defaultTimestampMillis: Long? = null,
     onDismiss: () -> Unit,
     onBeforeExternalActivity: () -> Unit = {},
     onPinAsTemplate: ((title: String, amount: Double, type: TransactionType, categoryId: String, accountId: String, toAccountId: String?, notes: String) -> Unit)? = null,
@@ -161,7 +162,7 @@ fun AddEditTransactionSheet(
         )
     }
     var timestamp by remember {
-        mutableLongStateOf(existing?.timestamp ?: System.currentTimeMillis())
+        mutableLongStateOf(existing?.timestamp ?: defaultTimestampMillis ?: System.currentTimeMillis())
     }
 
     var showKeypad by remember {
@@ -1124,3 +1125,102 @@ fun AddWealthItemSheet(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AddBudgetSheet(
+    categories: List<CategoryEntity>,
+    onDismiss: () -> Unit,
+    onSaveOverall: (Double) -> Unit,
+    onSaveCategory: (categoryId: String, limit: Double) -> Unit
+) {
+    val settings = LocalAppSettings.current
+    val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var isOverall by remember { mutableStateOf(true) }
+    val expenseCategories = remember(categories) {
+        categories.filter { !isNonExpenseCategory(it.name, it.isIncome, it.id) }
+    }
+    var selectedCategoryId by remember {
+        mutableStateOf(expenseCategories.firstOrNull()?.id.orEmpty())
+    }
+    var amountText by remember { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "Add Budget",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = isOverall,
+                    onClick = { isOverall = true },
+                    label = { Text("Overall Monthly") },
+                    shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                )
+                FilterChip(
+                    selected = !isOverall,
+                    onClick = { isOverall = false },
+                    label = { Text("Category Budget") },
+                    enabled = expenseCategories.isNotEmpty(),
+                    shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                )
+            }
+            if (!isOverall) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    expenseCategories.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategoryId == cat.id,
+                            onClick = { selectedCategoryId = cat.id },
+                            label = { Text(cat.name) },
+                            shape = RoundedCornerShape(ExpressiveRadii.Pill)
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { if (it.matches(Regex("^\\d*\\.?\\d{0,2}$"))) amountText = it },
+                label = { Text("Monthly Limit (${settings.primaryCurrencyCode})") },
+                prefix = { Text("${currCfg.symbol} ") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Button(
+                onClick = {
+                    val limit = amountText.toDoubleOrNull() ?: return@Button
+                    if (isOverall) onSaveOverall(limit) else if (selectedCategoryId.isNotBlank()) onSaveCategory(selectedCategoryId, limit)
+                    onDismiss()
+                },
+                enabled = (amountText.toDoubleOrNull() ?: 0.0) > 0.0 && (isOverall || selectedCategoryId.isNotBlank()),
+                shape = RoundedCornerShape(ExpressiveRadii.Button),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Text("Save Budget", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+

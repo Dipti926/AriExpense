@@ -49,6 +49,20 @@
     <string name="widget_budget_label">AriExpense বাজেট</string>
     <string name="widget_budget_desc">মাসিক বা ক্যাটাগরি বাজেটের অগ্রগতি ট্র্যাক করে</string>
 
+    <!-- More Hub & Features -->
+    <string name="more_settings_title">সেটিংস ও কাস্টমাইজেশন</string>
+    <string name="more_settings_subtitle">থিম, ভাষা, CSV ইমপোর্ট/এক্সপোর্ট</string>
+    <string name="more_calendar">ক্যালেন্ডার</string>
+    <string name="more_activity_log">কার্যকলাপ লগ</string>
+    <string name="more_subscriptions">সাবস্ক্রিপশন</string>
+    <string name="more_scheduled">নির্ধারিত</string>
+    <string name="more_goals">লক্ষ্য</string>
+    <string name="more_loans">ঋণ</string>
+    <string name="more_accounts">অ্যাকাউন্ট</string>
+    <string name="more_budgets">বাজেট</string>
+    <string name="more_data_manager_title">ডেটা সম্পাদনা, মুছুন ও সাজান</string>
+    <string name="more_data_manager_subtitle">অ্যাকাউন্ট, ক্যাটাগরি, শিরোনাম, বাজেট, লক্ষ্য, ঋণের জন্য</string>
+
     <!-- Notifications -->
     <string name="notif_channel_bills">নির্ধারিত বিলের রিমাইন্ডার</string>
     <string name="notif_channel_bills_desc">আসন্ন পুনরাবৃত্ত ও নির্ধারিত লেনদেনের রিমাইন্ডার</string>

@@ -67,7 +67,7 @@ jobs:
       - name: Prepare universal APK artifact
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.4.1}-universal.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/AriExpense-${GITHUB_REF_NAME:-v1.5.0}-universal.apk
           ls -lh dist/
 
       - name: Upload APK artifact
@@ -84,31 +84,37 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           APK_FILE="dist/AriExpense-${TAG}-universal.apk"
           cat > release_notes.md <<'EOF'
-          ## AriExpense v1.4.1 — All Spending Summary & Interactive Analytics
+          ## AriExpense v1.5.0 — More Hub, 9 Interactive Screens & Frosted Glass Bar
 
-          ### What's New in v1.4.1
-          - **Animated Donut Rotation & Callout Ticks:** Tapping any category slice or perimeter icon badge smoothly rotates the selected slice toward the top, animates radial expansion, draws subtle connector ticks to outer icon badges, and preserves exact tap hit-testing while rotated.
-          - **Non-Jarring Smart Scrolling:** Selecting a category from the donut chart or stacked comparison bar skips scrolling when the row is already on-screen and otherwise scrolls gently while keeping the donut/header in view.
-          - **IST / Positive-Timezone Date Picker Fix:** `AriDatePickerHost` now seeds Material 3 `DatePicker` with UTC start-of-day millis matching the local calendar date so dates never shift backward by 1 day in India (`UTC+5:30`) or other positive timezones.
-          - **Multi-Year Axis Labels & Account Search:** `All Time` balance line charts spanning > 180 days display unambiguous `MMM 'yy` labels (e.g., `Jun '25`, `Dec '26`), `HistoricalSummaryTrendChart` adapts X-axis labels cleanly by cycle unit (`Now`, year, month, or `MMM d`), live search now matches `Account` names as well as titles/notes/categories, and the line chart scrub hint reads `Tap point again to clear`.
+          ### What's New in v1.5.0
+          - **Complete `More` Hub:** Re-routed the `More` tab into an expressive hub featuring the Google Account & `Sync Now` card, `Settings & Customization` (preserving all 5 Settings sub-screens), `All Spending Summary`, a 2×4 feature grid (**Calendar**, **Activity Log**, **Subscriptions**, **Scheduled**, **Goals**, **Loans**, **Accounts**, **Budgets**), and **Edit, Delete, and Reorder Data** — with zero Cashew clutter.
+          - **9 Live Room-Backed Feature Screens:**
+            - **Calendar:** Scrollable month tabs, monthly summary pill (`▼ Expense`, `▲ Income`, `= Net`), 7-column grid honoring `First Weekday`, search/account filtering, day transaction sheet, and quick-add pre-set to the tapped date.
+            - **Activity Log:** Chronological feed ordered by `updatedAt DESC` with relative modification headers, Unicode title support (English & Bengali), and tap-to-edit.
+            - **Subscriptions:** Centered INR total normalized across `Monthly` / `Yearly` / `Total`, CRUD sheet, pause/resume, quick-pay logging, and dark vector empty state.
+            - **Scheduled:** Centered INR total with `Averaged monthly upcoming`, `Monthly` / `Yearly` / `Total` pills, `All` / `Upcoming` / `Overdue` filter + search, live wiring to `Settings -> Transactions` auto-pay & confirmation preferences.
+            - **Goals:** Outlined `+` card, starter `Example Goals` (`Trip Savings Jar`, `Car Loan Payment`), progress cards, and add/withdraw contribution dialogs.
+            - **Loans:** `One Time` / `Long Term` toggle, net outstanding balance, `All` / `Lent` / `Borrowed` filter + search, repayment progress bars, and Record Repayment / Mark Settled actions.
+            - **Accounts:** Stacked tonal cards with colored left accent bars, `Primary` badge, live balances, view filtered transactions, edit details, adjust balance, set primary, delete, and outlined `+` card.
+            - **Budgets:** Accessible from both the `Budgets` tab and `More -> Budgets` with a gradient-header hero card, floating `Today` progress pill, cycle range, days left, and outlined `+` card.
+            - **Edit, Delete, and Reorder Data:** 6 scrollable tabs (`Accounts`, `Categories`, `Titles`, `Budgets`, `Goals`, `Loans`) with drag-to-reorder persistence, edit dialogs, and affected-transaction delete confirmations.
+          - **Dynamic Wallpaper-Tinted Frosted Glass Bottom Navigation Bar:** Powered by **Haze** (`RenderEffect` real-time blur on Android 12+ with graceful multi-stop translucent scrim fallback on Android 8–11), tinted directly from `MaterialTheme.colorScheme` (`Material You` / Accent Color), specular top-to-bottom border, floating `32dp` pill geometry, spring-animated active pill, and full edge-to-edge scrolling underneath.
 
-          ### Included from v1.4.0
-          - **All Spending Summary** entry points on **More / Settings**, **Budgets**, and **Home** overflow menu — 100% live from Room & DataStore with **zero paywalls / Pro gates**.
-          - Full **`Current`** tab (Hero Net Total, interactive Expense vs. Income rows, scrubbable area line chart, clickable stacked comparison bars, interactive donut with perimeter callouts, deduplicated category breakdown with live drill-down, `View All Transactions` pre-filter, anchored `+` FAB).
-          - Full **`History`** tab (free trend chart with **Income vs. Expense Bars** / **Net Total Trend**, reverse-chronological period cards, `View More` pagination) and DataStore-persisted **`Select Period`** sheet & multi-filters.
+          ### Non-Destructive Room v3 → v4 Migration & Cloud Sync v3
+          - Added explicit non-destructive `MIGRATION_1_2` and `MIGRATION_3_4` scripts and removed `fallbackToDestructiveMigration()` so existing transactions, accounts, budgets, and settings are 100% preserved on update.
+          - Extended Google Drive JSON backup/restore (`CloudSyncSnapshot` v3) and local exports with `subscriptions`, `goals`, `loans`, `sortOrder`, and `createdAt`, while keeping full backward compatibility with v1/v2 backups.
 
           ### Seamless In-Place Update
           - Signed with the **same permanent release key** (`SHA-1: 8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`).
-          - No Room schema bump needed (existing v3 database and cloud sync snapshots remain 100% compatible).
 
           ### Compatibility
-          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 10`, `versionName 1.4.1`).
+          - Universal 32-bit + 64-bit APK (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`, `minSdk 26`, `targetSdk 35`, `versionCode 11`, `versionName 1.5.0`).
           EOF
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
           else
             gh release create "${TAG}" "${APK_FILE}" \
-              --title "AriExpense ${TAG} — All Spending Summary & Interactive Analytics" \
+              --title "AriExpense ${TAG} — More Hub, 9 Interactive Screens & Frosted Glass Bar" \
               --notes-file release_notes.md \
               --latest
           fi

@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -86,6 +89,7 @@ fun TransactionsScreen(
     onQuickLogPinned: (PinnedTransactionEntity) -> Unit = {},
     onMarkScheduledPaid: (ScheduledTransactionEntity, Double?) -> Unit = { _, _ -> },
     onClearDateRangeFilter: () -> Unit = {},
+    onClearAccountFilter: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val settings = LocalAppSettings.current
@@ -97,6 +101,7 @@ fun TransactionsScreen(
         firstWeekday = settings.firstWeekday,
         isSystem24Hour = DateUtils.activeDateTimeConfig.isSystem24Hour
     )
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedTypeFilter by remember { mutableStateOf("ALL") }
@@ -106,24 +111,29 @@ fun TransactionsScreen(
     val accountMap = remember(state.accounts) { state.accounts.associateBy { it.id } }
     val categoryMap = remember(state.categories) { state.categories.associateBy { it.id } }
     val dateRangeFilter = state.transactionsDateRangeFilter
+    val accountFilterId = state.transactionsAccountFilterId
 
     val filtered = remember(
         state.transactions,
         searchQuery,
         selectedTypeFilter,
         selectedCategoryFilter,
-        dateRangeFilter
+        dateRangeFilter,
+        accountFilterId
     ) {
         state.transactions.filter { tx ->
             val matchesQuery = searchQuery.isBlank() ||
                 tx.title.contains(searchQuery, ignoreCase = true) ||
                 tx.notes.contains(searchQuery, ignoreCase = true) ||
-                (categoryMap[tx.categoryId]?.name?.contains(searchQuery, ignoreCase = true) == true)
+                (categoryMap[tx.categoryId]?.name?.contains(searchQuery, ignoreCase = true) == true) ||
+                (accountMap[tx.accountId]?.name?.contains(searchQuery, ignoreCase = true) == true)
             val matchesType = selectedTypeFilter == "ALL" || tx.type == selectedTypeFilter
             val matchesCat = selectedCategoryFilter == null || tx.categoryId == selectedCategoryFilter
             val matchesDateRange = dateRangeFilter == null ||
                 tx.timestamp in dateRangeFilter.startMillis until dateRangeFilter.endMillisExclusive
-            matchesQuery && matchesType && matchesCat && matchesDateRange
+            val matchesAccount = accountFilterId == null ||
+                tx.accountId == accountFilterId || tx.toAccountId == accountFilterId
+            matchesQuery && matchesType && matchesCat && matchesDateRange && matchesAccount
         }
     }
 
@@ -181,7 +191,7 @@ fun TransactionsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 120.dp + navBottom),
         verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
     ) {
         item(key = "tx_header") {
@@ -219,6 +229,41 @@ fun TransactionsScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        if (accountFilterId != null) {
+            item(key = "account_filter_banner") {
+                val accName = accountMap[accountFilterId]?.name ?: "Account"
+                Surface(
+                    shape = RoundedCornerShape(ExpressiveRadii.Pill),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(ExpressiveRadii.Pill))
+                        .clickable {
+                            haptics.tick()
+                            onClearAccountFilter()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Account: $accName",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Clear account filter",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
         }
 
         if (dateRangeFilter != null) {

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AccountDao {
-    @Query("SELECT * FROM accounts WHERE isDeleted = 0 ORDER BY isDefault DESC, name ASC")
+    @Query("SELECT * FROM accounts WHERE isDeleted = 0 ORDER BY sortOrder ASC, isDefault DESC, name ASC")
     fun observeActive(): Flow<List<AccountEntity>>
 
     @Query("SELECT * FROM accounts")
@@ -26,6 +26,9 @@ interface AccountDao {
     @Query("UPDATE accounts SET currentBalance = :newBalance, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateBalance(id: String, newBalance: Double, updatedAt: Long)
 
+    @Query("UPDATE accounts SET isDefault = CASE WHEN id = :id THEN 1 ELSE 0 END, updatedAt = :updatedAt WHERE isDeleted = 0")
+    suspend fun setPrimary(id: String, updatedAt: Long)
+
     @Query("UPDATE accounts SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
     suspend fun softDelete(id: String, updatedAt: Long)
 }
@@ -38,11 +41,17 @@ interface CategoryDao {
     @Query("SELECT * FROM categories")
     suspend fun getAllIncludingDeleted(): List<CategoryEntity>
 
+    @Query("SELECT * FROM categories WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): CategoryEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(categories: List<CategoryEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(category: CategoryEntity)
+
+    @Query("UPDATE categories SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
 }
 
 @Dao
@@ -71,20 +80,89 @@ interface TransactionDao {
 
 @Dao
 interface BudgetDao {
-    @Query("SELECT * FROM budgets WHERE isDeleted = 0 ORDER BY monthKey DESC")
+    @Query("SELECT * FROM budgets WHERE isDeleted = 0 ORDER BY sortOrder ASC, monthKey DESC")
     fun observeActive(): Flow<List<BudgetEntity>>
 
-    @Query("SELECT * FROM budgets WHERE isDeleted = 0 AND monthKey = :monthKey")
+    @Query("SELECT * FROM budgets WHERE isDeleted = 0 AND monthKey = :monthKey ORDER BY sortOrder ASC")
     fun observeForMonth(monthKey: String): Flow<List<BudgetEntity>>
 
     @Query("SELECT * FROM budgets")
     suspend fun getAllIncludingDeleted(): List<BudgetEntity>
+
+    @Query("SELECT * FROM budgets WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): BudgetEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(budget: BudgetEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(budgets: List<BudgetEntity>)
+
+    @Query("UPDATE budgets SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+}
+
+@Dao
+interface SubscriptionDao {
+    @Query("SELECT * FROM subscriptions WHERE isDeleted = 0 ORDER BY sortOrder ASC, isActive DESC, nextBillingDate ASC")
+    fun observeActive(): Flow<List<SubscriptionEntity>>
+
+    @Query("SELECT * FROM subscriptions")
+    suspend fun getAllIncludingDeleted(): List<SubscriptionEntity>
+
+    @Query("SELECT * FROM subscriptions WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): SubscriptionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(subscription: SubscriptionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(subscriptions: List<SubscriptionEntity>)
+
+    @Query("UPDATE subscriptions SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+}
+
+@Dao
+interface GoalDao {
+    @Query("SELECT * FROM goals WHERE isDeleted = 0 ORDER BY sortOrder ASC, name ASC")
+    fun observeActive(): Flow<List<GoalEntity>>
+
+    @Query("SELECT * FROM goals")
+    suspend fun getAllIncludingDeleted(): List<GoalEntity>
+
+    @Query("SELECT * FROM goals WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): GoalEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(goal: GoalEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(goals: List<GoalEntity>)
+
+    @Query("UPDATE goals SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
+}
+
+@Dao
+interface LoanDao {
+    @Query("SELECT * FROM loans WHERE isDeleted = 0 ORDER BY sortOrder ASC, isSettled ASC, startDate DESC")
+    fun observeActive(): Flow<List<LoanEntity>>
+
+    @Query("SELECT * FROM loans")
+    suspend fun getAllIncludingDeleted(): List<LoanEntity>
+
+    @Query("SELECT * FROM loans WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): LoanEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(loan: LoanEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(loans: List<LoanEntity>)
+
+    @Query("UPDATE loans SET isDeleted = 1, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun softDelete(id: String, updatedAt: Long)
 }
 
 @Dao

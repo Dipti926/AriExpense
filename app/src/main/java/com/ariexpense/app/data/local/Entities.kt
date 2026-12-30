@@ -14,6 +14,7 @@ data class AccountEntity(
     val currentBalance: Double,
     val colorHex: Long,
     val isDefault: Boolean = false,
+    val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
 )
@@ -43,13 +44,14 @@ data class TransactionEntity(
     @PrimaryKey val id: String,
     val title: String,
     val amount: Double,
-    val type: String, // EXPENSE, INCOME, TRANSFER
+    val type: String, // EXPENSE, INCOME, TRANSFER, SAVINGS
     val categoryId: String,
     val accountId: String,
     val toAccountId: String? = null,
     val timestamp: Long,
     val notes: String = "",
     val attachmentUri: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
 )
@@ -100,6 +102,61 @@ data class BudgetEntity(
     val monthKey: String,
     val categoryId: String?, // null represents overall monthly budget
     val limitAmount: Double,
+    val sortOrder: Int = 0,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
+)
+
+@Entity(
+    tableName = "subscriptions",
+    indices = [Index(value = ["nextBillingDate"])]
+)
+data class SubscriptionEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val amount: Double,
+    val categoryId: String,
+    val accountId: String,
+    val billingCycle: String, // WEEKLY, MONTHLY, QUARTERLY, YEARLY
+    val nextBillingDate: Long,
+    val autoPay: Boolean = false,
+    val isActive: Boolean = true,
+    val notes: String = "",
+    val sortOrder: Int = 0,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
+)
+
+@Entity(tableName = "goals")
+data class GoalEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val targetAmount: Double,
+    val savedAmount: Double,
+    val targetDate: Long? = null,
+    val iconName: String = "savings",
+    val colorHex: Long = 0xFF6BB595L,
+    val transactionCount: Int = 0,
+    val sortOrder: Int = 0,
+    val updatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false
+)
+
+@Entity(tableName = "loans")
+data class LoanEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val personOrLender: String,
+    val loanCategory: String, // ONE_TIME, LONG_TERM
+    val direction: String, // LENT, BORROWED
+    val principalAmount: Double,
+    val paidAmount: Double,
+    val interestRate: Double = 0.0,
+    val startDate: Long,
+    val dueDate: Long? = null,
+    val isSettled: Boolean = false,
+    val notes: String = "",
+    val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
 )

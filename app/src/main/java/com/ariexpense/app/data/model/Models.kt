@@ -97,6 +97,7 @@ data class SyncAccountDto(
     val currentBalance: Double,
     val colorHex: Long,
     val isDefault: Boolean,
+    val sortOrder: Int = 0,
     val updatedAt: Long,
     val isDeleted: Boolean = false
 )
@@ -137,6 +138,37 @@ enum class RecurrenceFrequency(val label: String) {
 }
 
 @Serializable
+enum class SubscriptionBillingCycle(val label: String, val monthlyMultiplier: Double) {
+    WEEKLY("Weekly", 52.0 / 12.0),
+    MONTHLY("Monthly", 1.0),
+    QUARTERLY("Quarterly", 1.0 / 3.0),
+    YEARLY("Yearly", 1.0 / 12.0);
+
+    fun advanceMillis(fromMillis: Long, zoneId: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long {
+        val zdt = java.time.Instant.ofEpochMilli(fromMillis).atZone(zoneId)
+        val next = when (this) {
+            WEEKLY -> zdt.plusWeeks(1)
+            MONTHLY -> zdt.plusMonths(1)
+            QUARTERLY -> zdt.plusMonths(3)
+            YEARLY -> zdt.plusYears(1)
+        }
+        return next.toInstant().toEpochMilli()
+    }
+}
+
+@Serializable
+enum class LoanCategory(val label: String) {
+    ONE_TIME("One Time"),
+    LONG_TERM("Long Term")
+}
+
+@Serializable
+enum class LoanDirection(val label: String) {
+    LENT("Lent"),
+    BORROWED("Borrowed")
+}
+
+@Serializable
 data class SyncTransactionDto(
     val id: String,
     val title: String,
@@ -148,6 +180,7 @@ data class SyncTransactionDto(
     val timestamp: Long,
     val notes: String = "",
     val attachmentUri: String? = null,
+    val createdAt: Long = 0L,
     val updatedAt: Long,
     val isDeleted: Boolean = false
 )
@@ -192,6 +225,58 @@ data class SyncBudgetDto(
     val monthKey: String,
     val categoryId: String?,
     val limitAmount: Double,
+    val sortOrder: Int = 0,
+    val updatedAt: Long,
+    val isDeleted: Boolean = false
+)
+
+@Serializable
+data class SyncSubscriptionDto(
+    val id: String,
+    val title: String,
+    val amount: Double,
+    val categoryId: String,
+    val accountId: String,
+    val billingCycle: String,
+    val nextBillingDate: Long,
+    val autoPay: Boolean = false,
+    val isActive: Boolean = true,
+    val notes: String = "",
+    val sortOrder: Int = 0,
+    val updatedAt: Long,
+    val isDeleted: Boolean = false
+)
+
+@Serializable
+data class SyncGoalDto(
+    val id: String,
+    val name: String,
+    val targetAmount: Double,
+    val savedAmount: Double,
+    val targetDate: Long? = null,
+    val iconName: String = "savings",
+    val colorHex: Long = 0xFF6BB595L,
+    val transactionCount: Int = 0,
+    val sortOrder: Int = 0,
+    val updatedAt: Long,
+    val isDeleted: Boolean = false
+)
+
+@Serializable
+data class SyncLoanDto(
+    val id: String,
+    val title: String,
+    val personOrLender: String,
+    val loanCategory: String,
+    val direction: String,
+    val principalAmount: Double,
+    val paidAmount: Double,
+    val interestRate: Double = 0.0,
+    val startDate: Long,
+    val dueDate: Long? = null,
+    val isSettled: Boolean = false,
+    val notes: String = "",
+    val sortOrder: Int = 0,
     val updatedAt: Long,
     val isDeleted: Boolean = false
 )
@@ -228,7 +313,7 @@ data class SyncPreferenceDto(
 
 @Serializable
 data class CloudSyncSnapshot(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val appName: String = "AriExpense",
     val exportedAt: Long = System.currentTimeMillis(),
     val accounts: List<SyncAccountDto> = emptyList(),
@@ -237,6 +322,9 @@ data class CloudSyncSnapshot(
     val scheduledTransactions: List<SyncScheduledTransactionDto> = emptyList(),
     val pinnedTransactions: List<SyncPinnedTransactionDto> = emptyList(),
     val budgets: List<SyncBudgetDto> = emptyList(),
+    val subscriptions: List<SyncSubscriptionDto> = emptyList(),
+    val goals: List<SyncGoalDto> = emptyList(),
+    val loans: List<SyncLoanDto> = emptyList(),
     val wealthItems: List<SyncWealthItemDto> = emptyList(),
     val wealthSnapshots: List<SyncWealthSnapshotDto> = emptyList(),
     val preferences: List<SyncPreferenceDto> = emptyList()

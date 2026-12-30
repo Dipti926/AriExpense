@@ -4,9 +4,12 @@ import com.ariexpense.app.data.local.AccountEntity
 import com.ariexpense.app.data.local.AriExpenseDatabase
 import com.ariexpense.app.data.local.BudgetEntity
 import com.ariexpense.app.data.local.CategoryEntity
+import com.ariexpense.app.data.local.GoalEntity
+import com.ariexpense.app.data.local.LoanEntity
 import com.ariexpense.app.data.local.PinnedTransactionEntity
 import com.ariexpense.app.data.local.ScheduledTransactionEntity
 import com.ariexpense.app.data.local.SeedData
+import com.ariexpense.app.data.local.SubscriptionEntity
 import com.ariexpense.app.data.local.TransactionEntity
 import com.ariexpense.app.data.local.UserPreferenceEntity
 import com.ariexpense.app.data.local.WealthItemEntity
@@ -15,9 +18,12 @@ import com.ariexpense.app.data.model.CloudSyncSnapshot
 import com.ariexpense.app.data.model.SyncAccountDto
 import com.ariexpense.app.data.model.SyncBudgetDto
 import com.ariexpense.app.data.model.SyncCategoryDto
+import com.ariexpense.app.data.model.SyncGoalDto
+import com.ariexpense.app.data.model.SyncLoanDto
 import com.ariexpense.app.data.model.SyncPinnedTransactionDto
 import com.ariexpense.app.data.model.SyncPreferenceDto
 import com.ariexpense.app.data.model.SyncScheduledTransactionDto
+import com.ariexpense.app.data.model.SyncSubscriptionDto
 import com.ariexpense.app.data.model.SyncTransactionDto
 import com.ariexpense.app.data.model.SyncWealthItemDto
 import com.ariexpense.app.data.model.SyncWealthSnapshotDto
@@ -151,7 +157,7 @@ class CloudSyncManager(
         }
 
         CloudSyncSnapshot(
-            schemaVersion = 2,
+            schemaVersion = 3,
             appName = "AriExpense",
             exportedAt = System.currentTimeMillis(),
             accounts = db.accountDao().getAllIncludingDeleted().map {
@@ -164,6 +170,7 @@ class CloudSyncManager(
                     currentBalance = it.currentBalance,
                     colorHex = it.colorHex,
                     isDefault = it.isDefault,
+                    sortOrder = it.sortOrder,
                     updatedAt = it.updatedAt,
                     isDeleted = it.isDeleted
                 )
@@ -193,6 +200,7 @@ class CloudSyncManager(
                     timestamp = it.timestamp,
                     notes = it.notes,
                     attachmentUri = it.attachmentUri,
+                    createdAt = it.createdAt,
                     updatedAt = it.updatedAt,
                     isDeleted = it.isDeleted
                 )
@@ -237,6 +245,58 @@ class CloudSyncManager(
                     monthKey = it.monthKey,
                     categoryId = it.categoryId,
                     limitAmount = it.limitAmount,
+                    sortOrder = it.sortOrder,
+                    updatedAt = it.updatedAt,
+                    isDeleted = it.isDeleted
+                )
+            },
+            subscriptions = db.subscriptionDao().getAllIncludingDeleted().map {
+                SyncSubscriptionDto(
+                    id = it.id,
+                    title = it.title,
+                    amount = it.amount,
+                    categoryId = it.categoryId,
+                    accountId = it.accountId,
+                    billingCycle = it.billingCycle,
+                    nextBillingDate = it.nextBillingDate,
+                    autoPay = it.autoPay,
+                    isActive = it.isActive,
+                    notes = it.notes,
+                    sortOrder = it.sortOrder,
+                    updatedAt = it.updatedAt,
+                    isDeleted = it.isDeleted
+                )
+            },
+            goals = db.goalDao().getAllIncludingDeleted().map {
+                SyncGoalDto(
+                    id = it.id,
+                    name = it.name,
+                    targetAmount = it.targetAmount,
+                    savedAmount = it.savedAmount,
+                    targetDate = it.targetDate,
+                    iconName = it.iconName,
+                    colorHex = it.colorHex,
+                    transactionCount = it.transactionCount,
+                    sortOrder = it.sortOrder,
+                    updatedAt = it.updatedAt,
+                    isDeleted = it.isDeleted
+                )
+            },
+            loans = db.loanDao().getAllIncludingDeleted().map {
+                SyncLoanDto(
+                    id = it.id,
+                    title = it.title,
+                    personOrLender = it.personOrLender,
+                    loanCategory = it.loanCategory,
+                    direction = it.direction,
+                    principalAmount = it.principalAmount,
+                    paidAmount = it.paidAmount,
+                    interestRate = it.interestRate,
+                    startDate = it.startDate,
+                    dueDate = it.dueDate,
+                    isSettled = it.isSettled,
+                    notes = it.notes,
+                    sortOrder = it.sortOrder,
                     updatedAt = it.updatedAt,
                     isDeleted = it.isDeleted
                 )
@@ -333,7 +393,7 @@ class CloudSyncManager(
         }.map {
             AccountEntity(
                 it.id, it.name, it.institution, it.accountType, it.initialBalance,
-                it.currentBalance, it.colorHex, it.isDefault, it.updatedAt, it.isDeleted
+                it.currentBalance, it.colorHex, it.isDefault, it.sortOrder, it.updatedAt, it.isDeleted
             )
         }
         if (accountsToUpsert.isNotEmpty()) db.accountDao().upsertAll(accountsToUpsert)
@@ -386,10 +446,12 @@ class CloudSyncManager(
             }
             if (local == null || dto.updatedAt > local.updatedAt) {
                 val mappedCatId = categoryIdRemap[dto.categoryId] ?: dto.categoryId
+                val resolvedCreatedAt = if (dto.createdAt > 0L) dto.createdAt else (local?.createdAt ?: dto.updatedAt)
                 txsToUpsert.add(
                     TransactionEntity(
                         dto.id, dto.title, dto.amount, dto.type, mappedCatId, dto.accountId,
-                        dto.toAccountId, dto.timestamp, dto.notes, dto.attachmentUri, dto.updatedAt, dto.isDeleted
+                        dto.toAccountId, dto.timestamp, dto.notes, dto.attachmentUri,
+                        resolvedCreatedAt, dto.updatedAt, dto.isDeleted
                     )
                 )
             }
@@ -450,9 +512,81 @@ class CloudSyncManager(
             local == null || dto.updatedAt > local.updatedAt
         }.map {
             val mappedCatId = it.categoryId?.let { cid -> categoryIdRemap[cid] ?: cid }
-            BudgetEntity(it.id, it.monthKey, mappedCatId, it.limitAmount, it.updatedAt, it.isDeleted)
+            BudgetEntity(it.id, it.monthKey, mappedCatId, it.limitAmount, it.sortOrder, it.updatedAt, it.isDeleted)
         }
         if (budgetsToUpsert.isNotEmpty()) db.budgetDao().upsertAll(budgetsToUpsert)
+
+        // Subscriptions (v3+)
+        val localSubs = db.subscriptionDao().getAllIncludingDeleted().associateBy { it.id }
+        val subsToUpsert = remote.subscriptions.filter { dto ->
+            val local = localSubs[dto.id]
+            local == null || dto.updatedAt > local.updatedAt
+        }.map { dto ->
+            SubscriptionEntity(
+                id = dto.id,
+                title = dto.title,
+                amount = dto.amount,
+                categoryId = categoryIdRemap[dto.categoryId] ?: dto.categoryId,
+                accountId = dto.accountId,
+                billingCycle = dto.billingCycle,
+                nextBillingDate = dto.nextBillingDate,
+                autoPay = dto.autoPay,
+                isActive = dto.isActive,
+                notes = dto.notes,
+                sortOrder = dto.sortOrder,
+                updatedAt = dto.updatedAt,
+                isDeleted = dto.isDeleted
+            )
+        }
+        if (subsToUpsert.isNotEmpty()) db.subscriptionDao().upsertAll(subsToUpsert)
+
+        // Goals (v3+)
+        val localGoals = db.goalDao().getAllIncludingDeleted().associateBy { it.id }
+        val goalsToUpsert = remote.goals.filter { dto ->
+            val local = localGoals[dto.id]
+            local == null || dto.updatedAt > local.updatedAt
+        }.map { dto ->
+            GoalEntity(
+                id = dto.id,
+                name = dto.name,
+                targetAmount = dto.targetAmount,
+                savedAmount = dto.savedAmount,
+                targetDate = dto.targetDate,
+                iconName = dto.iconName,
+                colorHex = dto.colorHex,
+                transactionCount = dto.transactionCount,
+                sortOrder = dto.sortOrder,
+                updatedAt = dto.updatedAt,
+                isDeleted = dto.isDeleted
+            )
+        }
+        if (goalsToUpsert.isNotEmpty()) db.goalDao().upsertAll(goalsToUpsert)
+
+        // Loans (v3+)
+        val localLoans = db.loanDao().getAllIncludingDeleted().associateBy { it.id }
+        val loansToUpsert = remote.loans.filter { dto ->
+            val local = localLoans[dto.id]
+            local == null || dto.updatedAt > local.updatedAt
+        }.map { dto ->
+            LoanEntity(
+                id = dto.id,
+                title = dto.title,
+                personOrLender = dto.personOrLender,
+                loanCategory = dto.loanCategory,
+                direction = dto.direction,
+                principalAmount = dto.principalAmount,
+                paidAmount = dto.paidAmount,
+                interestRate = dto.interestRate,
+                startDate = dto.startDate,
+                dueDate = dto.dueDate,
+                isSettled = dto.isSettled,
+                notes = dto.notes,
+                sortOrder = dto.sortOrder,
+                updatedAt = dto.updatedAt,
+                isDeleted = dto.isDeleted
+            )
+        }
+        if (loansToUpsert.isNotEmpty()) db.loanDao().upsertAll(loansToUpsert)
 
         val localWealthItems = db.wealthDao().getAllItemsIncludingDeleted().associateBy { it.id }
         val wealthItemsToUpsert = remote.wealthItems.filter { dto ->
