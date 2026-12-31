@@ -70,11 +70,16 @@ import com.ariexpense.app.ui.components.UpdateWealthValuationSheet
 import com.ariexpense.app.ui.navigation.AriBottomNavBar
 import com.ariexpense.app.ui.navigation.AriDestination
 import com.ariexpense.app.ui.navigation.AriExpressiveFab
+import com.ariexpense.app.ui.navigation.BudgetRoutes
 import com.ariexpense.app.ui.navigation.MoreRoutes
 import com.ariexpense.app.ui.navigation.SettingsRoutes
+import com.ariexpense.app.ui.screens.BudgetDetailScreen
+import com.ariexpense.app.ui.screens.BudgetHistoryScreen
 import com.ariexpense.app.ui.screens.BudgetsScreen
 import com.ariexpense.app.ui.screens.HomeScreen
+import com.ariexpense.app.ui.screens.SpendingLimitsScreen
 import com.ariexpense.app.ui.screens.SpendingSummaryScreen
+import com.ariexpense.app.ui.screens.TransactionEditorScreen
 import com.ariexpense.app.ui.screens.TransactionsScreen
 import com.ariexpense.app.ui.screens.WealthScreen
 import com.ariexpense.app.ui.screens.more.AccountsScreen
@@ -537,7 +542,9 @@ private fun AriExpenseRoot(
                         onEditOverallBudget = { showOverallBudgetSheet = true },
                         onEditCategoryBudget = { editingCategoryBudget = it },
                         onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
-                        onAddBudgetClick = { showAddBudgetSheet = true }
+                        onAddBudgetClick = { showAddBudgetSheet = true },
+                        onOpenBudgetDetail = { navController.navigate(BudgetRoutes.BUDGET_DETAIL) },
+                        onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) }
                     )
                 }
                 composable(AriDestination.WEALTH.route) {
@@ -898,6 +905,87 @@ private fun AriExpenseRoot(
                                 popUpTo(AriDestination.HOME.route) { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
+                            }
+                        }
+                    )
+                }
+                composable(BudgetRoutes.BUDGET_DETAIL) {
+                    BudgetDetailScreen(
+                        state = state,
+                        monthKey = state.currentMonthKey,
+                        onBack = { navController.popBackStack() },
+                        onEditBudget = { showOverallBudgetSheet = true },
+                        onEditCategoryLimit = { editingCategoryBudget = it },
+                        onOpenSpendingLimits = { navController.navigate(BudgetRoutes.SPENDING_LIMITS) },
+                        onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) },
+                        onApplySort = viewModel::setSortPreference,
+                        onEditTransaction = { tx -> navController.navigate(BudgetRoutes.editTransaction(tx.id)) },
+                        onAddTransaction = { navController.navigate(BudgetRoutes.ADD_TRANSACTION) }
+                    )
+                }
+                composable(BudgetRoutes.BUDGET_DETAIL_WITH_MONTH) { backStackEntry ->
+                    val monthKey = backStackEntry.arguments?.getString("monthKey") ?: state.currentMonthKey
+                    BudgetDetailScreen(
+                        state = state,
+                        monthKey = monthKey,
+                        onBack = { navController.popBackStack() },
+                        onEditBudget = { showOverallBudgetSheet = true },
+                        onEditCategoryLimit = { editingCategoryBudget = it },
+                        onOpenSpendingLimits = { navController.navigate(BudgetRoutes.SPENDING_LIMITS) },
+                        onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) },
+                        onApplySort = viewModel::setSortPreference,
+                        onEditTransaction = { tx -> navController.navigate(BudgetRoutes.editTransaction(tx.id)) },
+                        onAddTransaction = { navController.navigate(BudgetRoutes.ADD_TRANSACTION) }
+                    )
+                }
+                composable(BudgetRoutes.SPENDING_LIMITS) {
+                    SpendingLimitsScreen(
+                        state = state,
+                        onBack = { navController.popBackStack() },
+                        onSetLimitTotalType = viewModel::setLimitTotalType,
+                        onSetLimitMode = viewModel::setSpendingLimitMode,
+                        onEditCategoryLimit = { editingCategoryBudget = it }
+                    )
+                }
+                composable(BudgetRoutes.BUDGET_HISTORY) {
+                    BudgetHistoryScreen(
+                        state = state,
+                        onBack = { navController.popBackStack() },
+                        onEditBudget = { showOverallBudgetSheet = true },
+                        onOpenPeriodDetail = { mk -> navController.navigate(BudgetRoutes.budgetDetailForMonth(mk)) }
+                    )
+                }
+                composable(BudgetRoutes.ADD_TRANSACTION) {
+                    TransactionEditorScreen(
+                        existing = null,
+                        accounts = state.accounts,
+                        categories = state.categories,
+                        defaultAccountId = state.activeAccount?.id,
+                        onBack = { navController.popBackStack() },
+                        onSave = { id, title, amount, type, catId, accId, toAccId, ts, notes ->
+                            viewModel.saveTransaction(id, title, amount, type, catId, accId, toAccId, ts, notes)
+                            navController.popBackStack()
+                        },
+                        onDelete = null
+                    )
+                }
+                composable(BudgetRoutes.EDIT_TRANSACTION) { backStackEntry ->
+                    val txId = backStackEntry.arguments?.getString("txId")
+                    val existing = state.transactions.firstOrNull { it.id == txId }
+                    TransactionEditorScreen(
+                        existing = existing,
+                        accounts = state.accounts,
+                        categories = state.categories,
+                        defaultAccountId = state.activeAccount?.id,
+                        onBack = { navController.popBackStack() },
+                        onSave = { id, title, amount, type, catId, accId, toAccId, ts, notes ->
+                            viewModel.saveTransaction(id, title, amount, type, catId, accId, toAccId, ts, notes)
+                            navController.popBackStack()
+                        },
+                        onDelete = existing?.let { tx ->
+                            {
+                                viewModel.deleteTransaction(tx.id)
+                                navController.popBackStack()
                             }
                         }
                     )

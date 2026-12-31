@@ -74,6 +74,8 @@ fun BudgetsScreen(
     onBack: () -> Unit = {},
     onOpenDataManager: () -> Unit = {},
     onAddBudgetClick: () -> Unit = onEditOverallBudget,
+    onOpenBudgetDetail: () -> Unit = onEditOverallBudget,
+    onOpenBudgetHistory: () -> Unit = onOpenSummary,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
@@ -150,7 +152,7 @@ fun BudgetsScreen(
                     .clip(RoundedCornerShape(ExpressiveRadii.HeroCard))
                     .clickable {
                         haptics.tap()
-                        onEditOverallBudget()
+                        onOpenBudgetDetail()
                     }
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -191,7 +193,7 @@ fun BudgetsScreen(
                             }
                             IconButton(onClick = {
                                 haptics.tap()
-                                onOpenSummary()
+                                onOpenBudgetHistory()
                             }) {
                                 Icon(Icons.Rounded.History, contentDescription = "Budget history", tint = accent)
                             }

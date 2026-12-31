@@ -68,8 +68,52 @@ data class CategorySpendingSummary(
     val colorHex: Long,
     val spent: Double,
     val lastMonthSpent: Double,
-    val budgetLimit: Double
+    val budgetLimit: Double,
+    val transactionCount: Int = 0,
+    val parentCategoryId: String? = null
 )
+
+@Serializable
+enum class SortField(val label: String) {
+    DATE_CREATED("Date Created"),
+    DATE_UPDATED("Date Updated"),
+    AMOUNT("Amount"),
+    TITLE("Title")
+}
+
+@Serializable
+enum class LimitTotalType(val label: String) {
+    BUDGET("Budget"),
+    CONTRIBUTED("Contributed")
+}
+
+@Serializable
+enum class SpendingLimitMode(val label: String) {
+    AMOUNT("Amount"),
+    PERCENTAGE("Percentage")
+}
+
+data class HeatmapDay(
+    val dateMillis: Long,
+    val dayLabel: String,
+    val expenseTotal: Double,
+    val incomeTotal: Double,
+    val transactionCount: Int
+) {
+    val net: Double get() = incomeTotal - expenseTotal
+}
+
+data class BudgetPeriodSummary(
+    val monthKey: String,
+    val label: String,
+    val shortLabel: String,
+    val spent: Double,
+    val limit: Double,
+    val isCurrent: Boolean
+) {
+    val progress: Float get() = if (limit > 0.0) (spent / limit).toFloat() else 0f
+    val percent: Int get() = (progress * 100).toInt()
+}
 
 data class WealthItemWithDelta(
     val itemId: String,

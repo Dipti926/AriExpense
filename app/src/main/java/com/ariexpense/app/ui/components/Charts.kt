@@ -4,19 +4,25 @@ import android.graphics.Paint
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,8 +45,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.spring
 import com.ariexpense.app.data.model.CategorySpendingSummary
 import com.ariexpense.app.data.model.ChartPoint
 import com.ariexpense.app.data.settings.AnimationLevel
@@ -49,7 +61,11 @@ import com.ariexpense.app.ui.theme.LocalAppSettings
 import com.ariexpense.app.ui.theme.floatSpringSpec
 import com.ariexpense.app.util.CurrencyFormatConfig
 import com.ariexpense.app.util.CurrencyFormatter
+import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Smooth gradient area line chart with dashed horizontal gridlines and compact active currency labels.
@@ -60,6 +76,8 @@ fun CashFlowAreaChart(
     lineColor: Color,
     gridColor: Color = MaterialTheme.colorScheme.outlineVariant,
     labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    targetReferenceValue: Double? = null,
+    showPointMarkers: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val settings = LocalAppSettings.current
@@ -82,6 +100,7 @@ fun CashFlowAreaChart(
     }
 
     var revealed by remember { mutableStateOf(settings.animationLevel == AnimationLevel.NONE) }
+    var scrubbedIndex by remember(points) { mutableStateOf<Int?>(null) }
     LaunchedEffect(points.size, settings.animationLevel) {
         revealed = true
     }
@@ -96,114 +115,199 @@ fun CashFlowAreaChart(
         anim
     }
 
-    val minVal = points.minOf { it.value }
-    val maxVal = points.maxOf { it.value }
+    val rawMin = points.minOf { it.value }
+    val rawMax = points.maxOf { it.value }
+    val minVal = if (targetReferenceValue != null) minOf(rawMin, targetReferenceValue) else rawMin
+    val maxVal = if (targetReferenceValue != null) maxOf(rawMax, targetReferenceValue) else rawMax
     val range = max(maxVal - minVal, 1000.0)
     val paddedMin = minVal - range * 0.12
     val paddedMax = maxVal + range * 0.12
     val span = paddedMax - paddedMin
 
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(185.dp)
-    ) {
-        val leftPad = 112f
-        val rightPad = 18f
-        val topPad = 18f
-        val bottomPad = 38f
-        val chartW = size.width - leftPad - rightPad
-        val chartH = size.height - topPad - bottomPad
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
 
-        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-        val labelPaint = Paint().apply {
-            isAntiAlias = true
-            color = labelColor.toArgb()
-            textSize = 27f
-            textAlign = Paint.Align.RIGHT
-        }
-        val xLabelPaint = Paint().apply {
-            isAntiAlias = true
-            color = labelColor.toArgb()
-            textSize = 25f
-            textAlign = Paint.Align.CENTER
-        }
-
-        val gridSteps = 3
-        for (i in 0..gridSteps) {
-            val fraction = i.toFloat() / gridSteps
-            val y = topPad + chartH * (1f - fraction)
-            val tickVal = paddedMin + span * fraction
-            drawLine(
-                color = gridColor.copy(alpha = 0.7f),
-                start = Offset(leftPad, y),
-                end = Offset(size.width - rightPad, y),
-                strokeWidth = 2f,
-                pathEffect = dashEffect
-            )
-            drawContext.canvas.nativeCanvas.drawText(
-                CurrencyFormatter.formatCompactAmount(tickVal, currCfg),
-                leftPad - 16f,
-                y + 9f,
-                labelPaint
-            )
-        }
-
-        val coords = points.mapIndexed { idx, pt ->
-            val x = leftPad + (idx.toFloat() / (points.size - 1)) * chartW
-            val norm = ((pt.value - paddedMin) / span).toFloat().coerceIn(0f, 1f)
-            val y = topPad + chartH * (1f - norm)
-            Offset(x, y)
-        }
-
-        val linePath = Path().apply {
-            moveTo(coords.first().x, coords.first().y)
-            for (i in 0 until coords.size - 1) {
-                val p0 = coords[i]
-                val p1 = coords[i + 1]
-                val cx = (p0.x + p1.x) / 2f
-                cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+    Column(modifier = modifier.fillMaxWidth()) {
+        val activeIdx = scrubbedIndex?.coerceIn(0, points.lastIndex)
+        if (activeIdx != null) {
+            val pt = points[activeIdx]
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = pt.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = labelColor
+                )
+                Text(
+                    text = CurrencyFormatter.formatAmount(pt.value, currCfg),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = lineColor
+                )
             }
         }
 
-        val fillPath = Path().apply {
-            addPath(linePath)
-            lineTo(coords.last().x, topPad + chartH)
-            lineTo(coords.first().x, topPad + chartH)
-            close()
-        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(185.dp)
+                .pointerInput(points) {
+                    val leftPad = 112f
+                    val rightPad = 18f
+                    val chartW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+                    detectTapGestures { offset ->
+                        val frac = ((offset.x - leftPad) / chartW).coerceIn(0f, 1f)
+                        val idx = (frac * (points.size - 1)).roundToInt()
+                        scrubbedIndex = if (scrubbedIndex == idx) null else idx
+                    }
+                }
+                .pointerInput(points) {
+                    val leftPad = 112f
+                    val rightPad = 18f
+                    val chartW = (size.width - leftPad - rightPad).coerceAtLeast(1f)
+                    detectHorizontalDragGestures(
+                        onDragEnd = { scrubbedIndex = null },
+                        onDragCancel = { scrubbedIndex = null }
+                    ) { change, _ ->
+                        val frac = ((change.position.x - leftPad) / chartW).coerceIn(0f, 1f)
+                        scrubbedIndex = (frac * (points.size - 1)).roundToInt()
+                    }
+                }
+        ) {
+            val leftPad = 112f
+            val rightPad = 18f
+            val topPad = 18f
+            val bottomPad = 38f
+            val chartW = size.width - leftPad - rightPad
+            val chartH = size.height - topPad - bottomPad
 
-        clipRect(right = leftPad + chartW * revealProgress.coerceIn(0f, 1f) + 20f) {
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.32f), lineColor.copy(alpha = 0.01f)),
-                    startY = topPad,
-                    endY = topPad + chartH
+            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+            val labelPaint = Paint().apply {
+                isAntiAlias = true
+                color = labelColor.toArgb()
+                textSize = 27f
+                textAlign = Paint.Align.RIGHT
+            }
+            val xLabelPaint = Paint().apply {
+                isAntiAlias = true
+                color = labelColor.toArgb()
+                textSize = 25f
+                textAlign = Paint.Align.CENTER
+            }
+
+            val gridSteps = 3
+            for (i in 0..gridSteps) {
+                val fraction = i.toFloat() / gridSteps
+                val y = topPad + chartH * (1f - fraction)
+                val tickVal = paddedMin + span * fraction
+                drawLine(
+                    color = gridColor.copy(alpha = 0.7f),
+                    start = Offset(leftPad, y),
+                    end = Offset(size.width - rightPad, y),
+                    strokeWidth = 2f,
+                    pathEffect = dashEffect
                 )
-            )
-            drawPath(
-                path = linePath,
-                color = lineColor,
-                style = Stroke(width = 6f, cap = StrokeCap.Round)
-            )
-        }
+                drawContext.canvas.nativeCanvas.drawText(
+                    CurrencyFormatter.formatCompactAmount(tickVal, currCfg),
+                    leftPad - 16f,
+                    y + 9f,
+                    labelPaint
+                )
+            }
 
-        if (revealProgress > 0.9f) {
-            val last = coords.last()
-            drawCircle(color = lineColor.copy(alpha = 0.28f), radius = 16f, center = last)
-            drawCircle(color = lineColor, radius = 8f, center = last)
-        }
+            if (targetReferenceValue != null && targetReferenceValue > 0.0) {
+                val refNorm = ((targetReferenceValue - paddedMin) / span).toFloat().coerceIn(0f, 1f)
+                val refY = topPad + chartH * (1f - refNorm)
+                drawLine(
+                    color = onSurfaceColor.copy(alpha = 0.45f),
+                    start = Offset(leftPad, refY),
+                    end = Offset(size.width - rightPad, refY),
+                    strokeWidth = 3f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
+                )
+            }
 
-        val labelIndices = listOf(0, points.size / 3, (points.size * 2) / 3, points.size - 1).distinct()
-        labelIndices.forEach { idx ->
-            val label = if (idx == points.size - 1) "Today" else points[idx].label
-            drawContext.canvas.nativeCanvas.drawText(
-                label,
-                coords[idx].x,
-                size.height - 6f,
-                xLabelPaint
-            )
+            val coords = points.mapIndexed { idx, pt ->
+                val x = leftPad + (idx.toFloat() / (points.size - 1)) * chartW
+                val norm = ((pt.value - paddedMin) / span).toFloat().coerceIn(0f, 1f)
+                val y = topPad + chartH * (1f - norm)
+                Offset(x, y)
+            }
+
+            val linePath = Path().apply {
+                moveTo(coords.first().x, coords.first().y)
+                for (i in 0 until coords.size - 1) {
+                    val p0 = coords[i]
+                    val p1 = coords[i + 1]
+                    val cx = (p0.x + p1.x) / 2f
+                    cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                }
+            }
+
+            val fillPath = Path().apply {
+                addPath(linePath)
+                lineTo(coords.last().x, topPad + chartH)
+                lineTo(coords.first().x, topPad + chartH)
+                close()
+            }
+
+            clipRect(right = leftPad + chartW * revealProgress.coerceIn(0f, 1f) + 20f) {
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(lineColor.copy(alpha = 0.32f), lineColor.copy(alpha = 0.01f)),
+                        startY = topPad,
+                        endY = topPad + chartH
+                    )
+                )
+                drawPath(
+                    path = linePath,
+                    color = lineColor,
+                    style = Stroke(width = 6f, cap = StrokeCap.Round)
+                )
+            }
+
+            if (revealProgress > 0.9f) {
+                if (showPointMarkers) {
+                    coords.forEach { pt ->
+                        drawCircle(color = surfaceColor, radius = 9f, center = pt)
+                        drawCircle(color = lineColor, radius = 5.5f, center = pt)
+                    }
+                } else {
+                    val last = coords.last()
+                    drawCircle(color = lineColor.copy(alpha = 0.28f), radius = 16f, center = last)
+                    drawCircle(color = lineColor, radius = 8f, center = last)
+                }
+            }
+
+            if (activeIdx != null) {
+                val activeCoord = coords[activeIdx]
+                drawLine(
+                    color = lineColor.copy(alpha = 0.55f),
+                    start = Offset(activeCoord.x, topPad),
+                    end = Offset(activeCoord.x, topPad + chartH),
+                    strokeWidth = 2.5f,
+                    pathEffect = dashEffect
+                )
+                drawCircle(color = surfaceColor, radius = 12f, center = activeCoord)
+                drawCircle(color = lineColor, radius = 7f, center = activeCoord)
+            }
+
+            val labelIndices = listOf(0, points.size / 3, (points.size * 2) / 3, points.size - 1).distinct()
+            labelIndices.forEach { idx ->
+                val label = if (idx == points.size - 1) "Today" else points[idx].label
+                drawContext.canvas.nativeCanvas.drawText(
+                    label,
+                    coords[idx].x,
+                    size.height - 6f,
+                    xLabelPaint
+                )
+            }
         }
     }
 }
@@ -496,5 +600,192 @@ fun SavingsRateGauge(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+/**
+ * Interactive multi-segment donut chart with outer circular category icon badges around major slices.
+ */
+@Composable
+fun CategoryDonutWithBadges(
+    summaries: List<CategorySpendingSummary>,
+    selectedCategoryId: String?,
+    onSelectCategory: (String?) -> Unit,
+    centerLabel: String = "Total",
+    donutSize: Dp = 186.dp,
+    modifier: Modifier = Modifier
+) {
+    val settings = LocalAppSettings.current
+    val currCfg = CurrencyFormatConfig(settings.primaryCurrencyCode, settings.numberFormatStyle)
+    val active = summaries.filter { it.spent > 0.0 }.sortedByDescending { it.spent }
+    val total = active.sumOf { it.spent }
+    val selected = active.firstOrNull { it.categoryId == selectedCategoryId }
+
+    if (active.isEmpty() || total <= 0.0) {
+        Box(
+            modifier = modifier
+                .size(donutSize)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = CurrencyFormatter.formatCompactAmount(0.0, currCfg),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
+
+    val badgeSize = 26.dp
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier = modifier.size(donutSize + badgeSize + 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val boxPx = with(density) { (donutSize + badgeSize + 10.dp).toPx() }
+        val centerPx = boxPx / 2f
+        val orbitRadius = with(density) { (donutSize / 2f + 10.dp).toPx() }
+        val badgeHalfPx = with(density) { (badgeSize / 2f).toPx() }
+
+        Canvas(modifier = Modifier.size(donutSize)) {
+            var startAngle = -90f
+            val strokeBase = 34f
+            active.forEach { item ->
+                val sweep = ((item.spent / total) * 360.0).toFloat()
+                val isSelected = selectedCategoryId == item.categoryId
+                drawArc(
+                    color = Color(item.colorHex).copy(
+                        alpha = if (selectedCategoryId == null || isSelected) 1f else 0.30f
+                    ),
+                    startAngle = startAngle,
+                    sweepAngle = (sweep - 2.5f).coerceAtLeast(1.5f),
+                    useCenter = false,
+                    topLeft = Offset(strokeBase / 2, strokeBase / 2),
+                    size = Size(size.width - strokeBase, size.height - strokeBase),
+                    style = Stroke(width = if (isSelected) strokeBase + 8f else strokeBase, cap = StrokeCap.Butt)
+                )
+                startAngle += sweep
+            }
+        }
+
+        var runningAngle = -90.0
+        active.forEach { item ->
+            val sweep = (item.spent / total) * 360.0
+            val midRad = Math.toRadians(runningAngle + sweep / 2.0)
+            runningAngle += sweep
+            if (sweep >= 28.0) {
+                val bx = centerPx + orbitRadius * cos(midRad).toFloat() - badgeHalfPx
+                val by = centerPx + orbitRadius * sin(midRad).toFloat() - badgeHalfPx
+                val isSel = selectedCategoryId == item.categoryId
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset { IntOffset(bx.roundToInt(), by.roundToInt()) }
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .border(
+                            width = if (isSel) 2.dp else 1.dp,
+                            color = Color(item.colorHex),
+                            shape = CircleShape
+                        )
+                        .clickable {
+                            onSelectCategory(if (isSel) null else item.categoryId)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = iconForKey(item.iconKey),
+                        contentDescription = item.categoryName,
+                        tint = Color(item.colorHex),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.clickable { onSelectCategory(null) }
+        ) {
+            Text(
+                text = selected?.categoryName?.substringBefore(" ") ?: centerLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Text(
+                text = CurrencyFormatter.formatCompactAmount(selected?.spent ?: total, currCfg),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (selected != null) {
+                val pct = (selected.spent / total) * 100.0
+                Text(
+                    text = String.format(Locale.US, "%.1f%%", pct),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(selected.colorHex)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Prominent thick circular progress ring used in BudgetHistoryScreen period cards.
+ */
+@Composable
+fun CircularBudgetRing(
+    ratio: Float,
+    ringColor: Color,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    size: Dp = 56.dp,
+    modifier: Modifier = Modifier
+) {
+    val pct = (ratio * 100f).roundToInt()
+    val animatedSweep by animateFloatAsState(
+        targetValue = (ratio.coerceIn(0f, 1f) * 360f),
+        animationSpec = spring(dampingRatio = 0.78f),
+        label = "budget_ring"
+    )
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(size)) {
+            val strokeW = 14f
+            drawArc(
+                color = trackColor,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(strokeW / 2, strokeW / 2),
+                size = Size(this.size.width - strokeW, this.size.height - strokeW),
+                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+            )
+            if (ratio > 0f) {
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f,
+                    sweepAngle = animatedSweep.coerceAtLeast(8f),
+                    useCenter = false,
+                    topLeft = Offset(strokeW / 2, strokeW / 2),
+                    size = Size(this.size.width - strokeW, this.size.height - strokeW),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Text(
+            text = "$pct%",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = ringColor,
+            maxLines = 1
+        )
     }
 }

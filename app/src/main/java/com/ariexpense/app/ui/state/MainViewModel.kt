@@ -137,6 +137,24 @@ data class MainUiState(
         get() = if (currentMonthIncome > 0.01) {
             ((currentMonthIncome - currentMonthExpense) / currentMonthIncome * 100.0).coerceIn(-100.0, 100.0)
         } else 0.0
+
+    val budgetHistoryPeriods: List<com.ariexpense.app.data.model.BudgetPeriodSummary>
+        get() = (0L..11L).map { offset ->
+            val mk = DateUtils.shiftMonthKey(currentMonthKey, -offset)
+            val agg = computeMonthlyBudgetAggregation(categories, transactions, budgets, mk)
+            val ym = DateUtils.parseYearMonth(mk)
+            val fullLabel = if (offset == 0L) "Current Period" else {
+                ym.month.name.lowercase().replaceFirstChar { it.uppercase() } + " 1"
+            }
+            com.ariexpense.app.data.model.BudgetPeriodSummary(
+                monthKey = mk,
+                label = fullLabel,
+                shortLabel = DateUtils.formatShortMonthLabel(mk),
+                spent = agg.currentMonthExpense,
+                limit = if (agg.overallBudgetLimit > 0.0) agg.overallBudgetLimit else overallBudgetLimit,
+                isCurrent = offset == 0L
+            )
+        }
 }
 
 private data class LocalSyncUi(
@@ -1097,6 +1115,18 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.preferencesRepository.setAutoSyncEnabled(enabled) }
     }
 
+    fun setSortPreference(field: com.ariexpense.app.data.model.SortField, ascending: Boolean) {
+        viewModelScope.launch { container.preferencesRepository.setSortPreference(field, ascending) }
+    }
+
+    fun setLimitTotalType(type: com.ariexpense.app.data.model.LimitTotalType) {
+        viewModelScope.launch { container.preferencesRepository.setLimitTotalType(type) }
+    }
+
+    fun setSpendingLimitMode(mode: com.ariexpense.app.data.model.SpendingLimitMode) {
+        viewModelScope.launch { container.preferencesRepository.setSpendingLimitMode(mode) }
+    }
+
     fun signInWithGoogle(activityContext: Context) {
         viewModelScope.launch {
             _syncState.value = SyncState.SYNCING
@@ -1311,9 +1341,8 @@ fun computeMonthlyBudgetAggregation(
         .map { dupGroup ->
             val primary = dupGroup.first()
             val groupIds = dupGroup.map { it.id }.toSet()
-            val spent = currentMonthTxs
-                .filter { isTrueExpense(it) && it.categoryId in groupIds }
-                .sumOf { it.amount }
+            val matchingTxs = currentMonthTxs.filter { isTrueExpense(it) && it.categoryId in groupIds }
+            val spent = matchingTxs.sumOf { it.amount }
             val lastSpent = lastMonthTxs
                 .filter { isTrueExpense(it) && it.categoryId in groupIds }
                 .sumOf { it.amount }
@@ -1325,7 +1354,9 @@ fun computeMonthlyBudgetAggregation(
                 colorHex = primary.colorHex,
                 spent = spent,
                 lastMonthSpent = lastSpent,
-                budgetLimit = limit
+                budgetLimit = limit,
+                transactionCount = matchingTxs.size,
+                parentCategoryId = primary.parentCategoryId
             )
         }
         .sortedByDescending { it.spent }

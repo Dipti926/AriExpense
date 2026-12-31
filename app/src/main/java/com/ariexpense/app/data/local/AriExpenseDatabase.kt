@@ -22,7 +22,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WealthSnapshotEntity::class,
         UserPreferenceEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class AriExpenseDatabase : RoomDatabase() {
@@ -216,6 +216,16 @@ abstract class AriExpenseDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `categories` ADD COLUMN `parentCategoryId` TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE `budgets` ADD COLUMN `name` TEXT NOT NULL DEFAULT 'Budget'")
+                db.execSQL("ALTER TABLE `budgets` ADD COLUMN `colorHex` INTEGER NOT NULL DEFAULT 4287545739")
+                db.execSQL("ALTER TABLE `budgets` ADD COLUMN `limitTotalType` TEXT NOT NULL DEFAULT 'BUDGET'")
+                db.execSQL("ALTER TABLE `budgets` ADD COLUMN `limitInputMode` TEXT NOT NULL DEFAULT 'AMOUNT'")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AriExpenseDatabase? = null
 
@@ -226,7 +236,7 @@ abstract class AriExpenseDatabase : RoomDatabase() {
                     AriExpenseDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

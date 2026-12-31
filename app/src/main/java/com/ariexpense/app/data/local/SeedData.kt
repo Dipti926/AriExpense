@@ -19,6 +19,10 @@ object SeedData {
         const val DRIVE_FILE_ID = "drive_sync_file_id"
         const val DRIVE_FOLDER_ID = "drive_sync_folder_id"
         const val SEEDED = "initial_seed_done"
+        const val SORT_FIELD = "budget_sort_field"
+        const val SORT_ASCENDING = "budget_sort_ascending"
+        const val LIMIT_TOTAL_TYPE = "spending_limit_total_type"
+        const val SPENDING_LIMIT_MODE = "spending_limit_mode"
     }
 
     suspend fun seedIfEmpty(db: AriExpenseDatabase) {

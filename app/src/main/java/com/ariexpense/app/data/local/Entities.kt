@@ -27,6 +27,7 @@ data class CategoryEntity(
     val colorHex: Long,
     val isIncome: Boolean = false,
     val defaultBudget: Double = 0.0,
+    val parentCategoryId: String? = null,
     val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
@@ -102,6 +103,10 @@ data class BudgetEntity(
     val monthKey: String,
     val categoryId: String?, // null represents overall monthly budget
     val limitAmount: Double,
+    val name: String = "Budget",
+    val colorHex: Long = 0xFF8EC18BL,
+    val limitTotalType: String = "BUDGET",
+    val limitInputMode: String = "AMOUNT",
     val sortOrder: Int = 0,
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false

@@ -92,6 +92,18 @@ object MoreRoutes {
     const val DATA_MANAGER = "more/data_manager"
 }
 
+object BudgetRoutes {
+    const val BUDGET_DETAIL = "budget/detail"
+    const val BUDGET_DETAIL_WITH_MONTH = "budget/detail/{monthKey}"
+    const val SPENDING_LIMITS = "budget/limits"
+    const val BUDGET_HISTORY = "budget/history"
+    const val ADD_TRANSACTION = "transaction/add"
+    const val EDIT_TRANSACTION = "transaction/edit/{txId}"
+
+    fun budgetDetailForMonth(monthKey: String) = "budget/detail/$monthKey"
+    fun editTransaction(txId: String) = "transaction/edit/$txId"
+}
+
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AriBottomNavBar(
