@@ -101,6 +101,10 @@ data class HeatmapDay(
     val transactionCount: Int
 ) {
     val net: Double get() = incomeTotal - expenseTotal
+    val date: java.time.LocalDate
+        get() = java.time.Instant.ofEpochMilli(dateMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val expense: Double get() = expenseTotal
+    val income: Double get() = incomeTotal
 }
 
 data class BudgetPeriodSummary(
@@ -112,7 +116,10 @@ data class BudgetPeriodSummary(
     val isCurrent: Boolean
 ) {
     val progress: Float get() = if (limit > 0.0) (spent / limit).toFloat() else 0f
+    val ratio: Float get() = progress
     val percent: Int get() = (progress * 100).toInt()
+    val remaining: Double get() = limit - spent
+    val isOver: Boolean get() = limit > 0.0 && spent > limit
 }
 
 data class WealthItemWithDelta(
@@ -156,7 +163,8 @@ data class SyncCategoryDto(
     val defaultBudget: Double,
     val sortOrder: Int,
     val updatedAt: Long,
-    val isDeleted: Boolean = false
+    val isDeleted: Boolean = false,
+    val parentCategoryId: String? = null
 )
 
 @Serializable
