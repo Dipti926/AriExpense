@@ -96,6 +96,10 @@ jobs:
           HEADLINE=$(grep -F "## [${VERSION}]" CHANGELOG.md | head -n 1 | sed 's/^.*\] — //')
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${APK_FILE}" --clobber
+            # A release started from the GitHub website gets the same title and notes.
+            gh release edit "${TAG}" \
+              --title "AriExpense ${TAG} — ${HEADLINE}" \
+              --notes-file release_notes.md
           else
             gh release create "${TAG}" "${APK_FILE}" \
               --title "AriExpense ${TAG} — ${HEADLINE}" \
