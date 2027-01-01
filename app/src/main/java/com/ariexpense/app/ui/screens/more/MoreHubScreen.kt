@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ariexpense.app.R
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.GoogleAccountSyncCard
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.AmberPrimary
@@ -85,8 +85,7 @@ fun MoreHubScreen(
 
     LazyColumn(
         modifier = modifier
-            .fillMaxSize()
-            .background(cs.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
@@ -253,7 +252,7 @@ private fun MoreWideCard(
     val cs = MaterialTheme.colorScheme
     val haptics = LocalAriHaptics.current
     val shape = RoundedCornerShape(ExpressiveRadii.Card)
-    Surface(
+    GlassSurface(
         shape = shape,
         color = cs.surfaceContainer,
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
@@ -325,7 +324,7 @@ private fun MoreGridCard(
     val cs = MaterialTheme.colorScheme
     val haptics = LocalAriHaptics.current
     val shape = RoundedCornerShape(22.dp)
-    Surface(
+    GlassSurface(
         shape = shape,
         color = cs.surfaceContainer,
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),

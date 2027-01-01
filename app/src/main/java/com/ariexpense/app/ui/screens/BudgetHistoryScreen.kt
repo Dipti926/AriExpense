@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +27,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.ariexpense.app.data.model.ChartPoint
 import com.ariexpense.app.ui.components.CashFlowAreaChart
 import com.ariexpense.app.ui.components.CircularBudgetRing
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
@@ -81,7 +80,6 @@ fun BudgetHistoryScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -125,7 +123,7 @@ fun BudgetHistoryScreen(
 
         // Smooth Spline Area Chart Card
         item {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -141,7 +139,7 @@ fun BudgetHistoryScreen(
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
-                        Surface(
+                        GlassSurface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
@@ -173,7 +171,7 @@ fun BudgetHistoryScreen(
         // Cycle History Cards
         items(periods, key = { it.monthKey }) { period ->
             val ringColor = if (period.isOver) CoralPrimary else SagePrimary
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier

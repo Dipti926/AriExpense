@@ -29,14 +29,12 @@ import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +61,8 @@ import com.ariexpense.app.data.local.BudgetEntity
 import com.ariexpense.app.data.local.GoalEntity
 import com.ariexpense.app.data.local.LoanEntity
 import com.ariexpense.app.ui.components.CategoryIconBadge
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
@@ -212,7 +212,6 @@ fun DataManagerScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(cs.background)
     ) {
         Row(
             modifier = Modifier
@@ -280,7 +279,7 @@ fun DataManagerScreen(
             ) {
                 itemsIndexed(workingRows, key = { _, item -> item.id }) { index, row ->
                     val isDragging = draggedIndex == index
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(20.dp),
                         color = if (isDragging) cs.surfaceContainerHighest else cs.surfaceContainer,
                         modifier = Modifier
@@ -416,7 +415,7 @@ fun DataManagerScreen(
         }
         var colorHex by remember(editTarget.id) { mutableLongStateOf(editTarget.colorHex) }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { editingRow = null },
             title = { Text("Edit ${selectedTab.label.dropLast(1)}") },
             text = {
@@ -495,7 +494,7 @@ fun DataManagerScreen(
     // Delete Confirmation Dialog
     val deleteTarget = deletingRow
     if (deleteTarget != null) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { deletingRow = null },
             title = { Text("Delete '${deleteTarget.title}'?") },
             text = {

@@ -1,7 +1,6 @@
 package com.ariexpense.app.ui.screens.settings
 
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,9 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -61,6 +58,8 @@ import com.ariexpense.app.data.settings.SupportedCurrencies
 import com.ariexpense.app.ui.components.ExpressiveAmountKeypad
 import com.ariexpense.app.ui.components.ExpressivePillSelectorRow
 import com.ariexpense.app.ui.components.ExpressiveSettingsSwitch
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsDivider
 import com.ariexpense.app.ui.components.SettingsDropdownRow
 import com.ariexpense.app.ui.components.SettingsNavRow
@@ -103,7 +102,7 @@ fun LocalizationSettingsScreen(
                     it.symbol.contains(search, ignoreCase = true)
             }
         }
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showCurrencyPicker = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -134,7 +133,7 @@ fun LocalizationSettingsScreen(
                 ) {
                     items(filtered, key = { it.code }) { curr ->
                         val active = curr.code == settings.primaryCurrencyCode
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(14.dp),
                             color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                             else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -166,7 +165,7 @@ fun LocalizationSettingsScreen(
     }
 
     if (showDatePickerStyleSheet) {
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showDatePickerStyleSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -182,7 +181,7 @@ fun LocalizationSettingsScreen(
                 Text("Date & Time Picker Style", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 DateTimePickerStyle.entries.forEach { style ->
                     val active = settings.dateTimePickerStyle == style
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(16.dp),
                         color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -214,7 +213,7 @@ fun LocalizationSettingsScreen(
         var layout by remember { mutableStateOf(settings.keypadLayout) }
         var mathOps by remember { mutableStateOf(settings.keypadMathOperatorsEnabled) }
 
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showKeypadSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -230,7 +229,7 @@ fun LocalizationSettingsScreen(
                 Text("Number Pad Format", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 KeypadLayout.entries.forEach { option ->
                     val active = layout == option
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -284,8 +283,7 @@ fun LocalizationSettingsScreen(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

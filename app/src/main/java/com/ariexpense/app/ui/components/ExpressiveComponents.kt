@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ArrowDropUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -72,13 +72,17 @@ fun ScallopedHeroCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    Surface(
+    val cs = MaterialTheme.colorScheme
+    // Theme surfaces become light glass; fixed brand colors stay denser so their text keeps contrast.
+    val fillAlpha = if (containerColor == cs.surfaceContainer) 0.56f else 0.90f
+    GlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape),
         shape = shape,
-        color = containerColor,
-        tonalElevation = 2.dp
+        color = Color.Transparent,
+        contentColor = cs.onSurface,
+        border = glassBorder()
     ) {
         Box(
             modifier = Modifier
@@ -86,9 +90,9 @@ fun ScallopedHeroCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            accentColor.copy(alpha = 0.16f),
-                            containerColor,
-                            containerColor.copy(alpha = 0.96f)
+                            accentColor.copy(alpha = 0.20f).compositeOver(containerColor.copy(alpha = fillAlpha)),
+                            containerColor.copy(alpha = fillAlpha),
+                            containerColor.copy(alpha = fillAlpha)
                         ),
                         start = Offset.Zero,
                         end = Offset(900f, 520f)
@@ -197,7 +201,7 @@ fun NetTotalDisplay(
             )
         }
         NetTotalStyle.BADGE_PILL -> {
-            Surface(
+            GlassSurface(
                 modifier = modifier,
                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                 color = semanticColor.copy(alpha = 0.16f)
@@ -237,7 +241,7 @@ fun TrendPillBadge(
         tint.copy(alpha = 0.16f)
     }
 
-    Surface(
+    GlassSurface(
         modifier = modifier,
         shape = RoundedCornerShape(ExpressiveRadii.Pill),
         color = containerColor
@@ -376,7 +380,7 @@ fun BudgetCycleProgressBar(
         ) {
             val widthPx = constraints.maxWidth.toFloat()
             val offsetX = (widthPx * clampedToday - 52f).coerceIn(0f, (widthPx - 104f).coerceAtLeast(0f))
-            Surface(
+            GlassSurface(
                 modifier = Modifier.offset { IntOffset(offsetX.roundToInt(), 0) },
                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                 color = MaterialTheme.colorScheme.surfaceContainerHighest

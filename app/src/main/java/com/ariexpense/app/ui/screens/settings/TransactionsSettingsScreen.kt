@@ -4,7 +4,6 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,15 +28,12 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -62,6 +58,9 @@ import com.ariexpense.app.data.settings.TransactionDensity
 import com.ariexpense.app.data.sync.ScheduledTransactionWorker
 import com.ariexpense.app.ui.components.ExpressivePillSelectorRow
 import com.ariexpense.app.ui.components.ExpressiveSettingsSwitch
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsDivider
 import com.ariexpense.app.ui.components.SettingsDropdownRow
 import com.ariexpense.app.ui.components.SettingsNavRow
@@ -122,7 +121,7 @@ fun TransactionsSettingsScreen(
     }
 
     if (showPromptSheet) {
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showPromptSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -143,7 +142,7 @@ fun TransactionsSettingsScreen(
                 )
                 InitialInputPrompt.entries.forEach { prompt ->
                     val active = settings.initialInputPrompt == prompt
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(16.dp),
                         color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -177,7 +176,7 @@ fun TransactionsSettingsScreen(
         var hour by remember { mutableFloatStateOf(settings.reminderHour.toFloat()) }
         var minute by remember { mutableStateOf(settings.reminderMinute) }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showRemindersDialog = false },
             title = { Text("Bill Reminder Notifications") },
             text = {
@@ -253,8 +252,7 @@ fun TransactionsSettingsScreen(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

@@ -43,11 +43,9 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -102,6 +100,7 @@ fun AddEditTransactionSheet(
     categories: List<CategoryEntity>,
     defaultAccountId: String?,
     defaultTimestampMillis: Long? = null,
+    transactions: List<TransactionEntity> = emptyList(),
     onDismiss: () -> Unit,
     onBeforeExternalActivity: () -> Unit = {},
     onPinAsTemplate: ((title: String, amount: Double, type: TransactionType, categoryId: String, accountId: String, toAccountId: String?, notes: String) -> Unit)? = null,
@@ -240,7 +239,7 @@ fun AddEditTransactionSheet(
 
     val categoryHighlight = existing == null && settings.initialInputPrompt == InitialInputPrompt.CATEGORY_PICKER
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -425,7 +424,7 @@ fun AddEditTransactionSheet(
                         filteredCategories.forEach { cat ->
                             val isSelected = selectedCategoryId == cat.id
                             val tint = Color(cat.colorHex)
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (isSelected) tint.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
@@ -467,18 +466,24 @@ fun AddEditTransactionSheet(
                 categorySection()
             }
 
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
+            TitleFieldWithSuggestions(
+                title = title,
+                onTitleChange = { title = it },
+                transactions = transactions,
+                categories = categories,
+                type = type,
+                excludeTransactionId = existing?.id,
+                onPick = { picked ->
+                    title = picked.title
+                    if (filteredCategories.any { it.id == picked.categoryId }) {
+                        selectedCategoryId = picked.categoryId
+                    }
+                },
                 label = {
                     Text(if (settings.autoAddTitles) "Title / Merchant (auto-fills if blank)" else "Title / Merchant")
                 },
                 placeholder = { Text("e.g., Swiggy, Rent, Salary") },
-                singleLine = true,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(titleFocusRequester)
+                fieldModifier = Modifier.focusRequester(titleFocusRequester)
             )
 
             // Date & Time picker chips honoring DateTimePickerStyle
@@ -629,7 +634,7 @@ fun AddEditTransactionSheet(
                                 BitmapFactory.decodeFile(path, opts)
                             }.getOrNull()
                         }
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.fillMaxWidth()
@@ -733,7 +738,7 @@ fun AddAccountSheet(
     val palette = listOf(0xFF8EC18B, 0xFFF6D096, 0xFF9AC5F4, 0xFFC5A3FF, 0xFFF26E84)
     var selectedColor by remember { mutableLongStateOf(palette.first()) }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -853,7 +858,7 @@ fun UpdateWealthValuationSheet(
         )
     }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -933,7 +938,7 @@ fun EditBudgetSheet(
         )
     }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -1001,7 +1006,7 @@ fun AddWealthItemSheet(
     var selectedIcon by remember { mutableStateOf("savings") }
     var selectedColor by remember { mutableLongStateOf(0xFF8EC18B) }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -1146,7 +1151,7 @@ fun AddBudgetSheet(
     }
     var amountText by remember { mutableStateOf("") }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

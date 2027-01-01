@@ -36,8 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,7 +61,11 @@ import com.ariexpense.app.data.local.CategoryEntity
 import com.ariexpense.app.data.local.TransactionEntity
 import com.ariexpense.app.data.model.TransactionType
 import com.ariexpense.app.data.model.isNonExpenseCategory
+import com.ariexpense.app.ui.components.GlassSurface
+import com.ariexpense.app.ui.components.TitleFieldWithSuggestions
+import com.ariexpense.app.ui.components.glassBorder
 import com.ariexpense.app.ui.components.iconForKey
+import com.ariexpense.app.ui.state.TitleSuggestion
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
 import com.ariexpense.app.ui.theme.SagePrimary
@@ -84,6 +86,7 @@ fun TransactionEditorScreen(
     accounts: List<AccountEntity>,
     categories: List<CategoryEntity>,
     defaultAccountId: String?,
+    transactions: List<TransactionEntity> = emptyList(),
     onBack: () -> Unit,
     onSave: (
         existingId: String?,
@@ -150,10 +153,16 @@ fun TransactionEditorScreen(
         }
     }
 
+    val applySuggestion: (TitleSuggestion) -> Unit = { picked ->
+        title = picked.title
+        if (filteredCategories.any { it.id == picked.categoryId }) {
+            selectedCategoryId = picked.categoryId
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -255,14 +264,16 @@ fun TransactionEditorScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
+                TitleFieldWithSuggestions(
+                    title = title,
+                    onTitleChange = { title = it },
+                    transactions = transactions,
+                    categories = categories,
+                    type = type,
+                    excludeTransactionId = existing?.id,
+                    onPick = applySuggestion,
                     label = { Text("Title / Merchant") },
-                    placeholder = { Text("e.g., Swiggy, Metro, Salary") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = { Text("e.g., Swiggy, Metro, Salary") }
                 )
 
                 Text("Date", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -290,7 +301,7 @@ fun TransactionEditorScreen(
                         filteredCategories.forEach { cat ->
                             val isSel = selectedCategoryId == cat.id
                             val tint = Color(cat.colorHex)
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (isSel) tint.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
@@ -359,7 +370,7 @@ fun TransactionEditorScreen(
             }
 
             // Docked Bottom Save Bar
-            Surface(
+            GlassSurface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
@@ -412,9 +423,11 @@ fun TransactionEditorScreen(
                     .clickable { showTitlePrompt = false },
                 contentAlignment = Alignment.BottomCenter
             ) {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    // Sits directly over the form, so it stays nearly opaque to remain readable.
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.97f),
+                    border = glassBorder(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(enabled = false) {}
@@ -439,20 +452,17 @@ fun TransactionEditorScreen(
                                 Icon(Icons.Rounded.Close, contentDescription = "Skip")
                             }
                         }
-                        OutlinedTextField(
-                            value = title,
-                            onValueChange = { title = it },
+                        TitleFieldWithSuggestions(
+                            title = title,
+                            onTitleChange = { title = it },
+                            transactions = transactions,
+                            categories = categories,
+                            type = type,
+                            onPick = applySuggestion,
                             placeholder = { Text("What was this for? (e.g. Metro, Lunch)") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(18.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary
-                            ),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { showTitlePrompt = false }),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(titleFocusRequester)
+                            fieldModifier = Modifier.focusRequester(titleFocusRequester)
                         )
                         Button(
                             onClick = { showTitlePrompt = false },

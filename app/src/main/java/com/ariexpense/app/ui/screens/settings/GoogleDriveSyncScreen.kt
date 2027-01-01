@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ariexpense.app.data.model.SyncState
 import com.ariexpense.app.ui.components.ExpressiveSettingsSwitch
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsScreenHeader
 import com.ariexpense.app.ui.components.SettingsSectionCard
 import com.ariexpense.app.ui.components.SettingsSectionHeader
@@ -72,8 +72,7 @@ fun GoogleDriveSyncScreen(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -86,7 +85,7 @@ fun GoogleDriveSyncScreen(
         }
 
         item {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Card),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -144,7 +143,7 @@ fun GoogleDriveSyncScreen(
                     )
 
                     if (!state.syncStatusMessage.isNullOrBlank()) {
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (state.syncState == SyncState.ERROR) {
                                 CoralPrimary.copy(alpha = 0.15f)

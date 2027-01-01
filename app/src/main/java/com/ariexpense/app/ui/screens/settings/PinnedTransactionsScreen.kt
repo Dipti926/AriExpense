@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -34,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import com.ariexpense.app.data.local.PinnedTransactionEntity
 import com.ariexpense.app.data.model.TransactionType
 import com.ariexpense.app.ui.components.CategoryIconBadge
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsScreenHeader
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
@@ -99,7 +98,7 @@ fun PinnedTransactionsScreen(
             mutableStateOf(state.activeAccount?.id ?: state.accounts.firstOrNull()?.id.orEmpty())
         }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showAddDialog = false },
             title = { Text("New Pinned Template") },
             text = {
@@ -171,7 +170,7 @@ fun PinnedTransactionsScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -202,7 +201,7 @@ fun PinnedTransactionsScreen(
 
             if (state.pinnedTransactions.isEmpty()) {
                 item {
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.Card),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
@@ -224,7 +223,7 @@ fun PinnedTransactionsScreen(
                 itemsIndexed(state.pinnedTransactions, key = { _, item -> item.id }) { idx, item ->
                     val cat = categoryMap[item.categoryId]
                     val acc = accountMap[item.accountId]
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()

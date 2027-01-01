@@ -46,7 +46,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,6 +74,7 @@ import com.ariexpense.app.data.settings.SummaryCycleUnit
 import com.ariexpense.app.data.settings.SummaryHistoryChartMode
 import com.ariexpense.app.ui.components.CategoryDrillDownSheet
 import com.ariexpense.app.ui.components.CategoryIconBadge
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.HistoricalSummaryTrendChart
 import com.ariexpense.app.ui.components.HistoryChartOptionsSheet
 import com.ariexpense.app.ui.components.InteractiveBalanceLineChart
@@ -101,9 +101,9 @@ import com.ariexpense.app.util.CurrencyFormatConfig
 import com.ariexpense.app.util.CurrencyFormatter
 import com.ariexpense.app.util.DateTimeConfig
 import com.ariexpense.app.util.DateUtils
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 private enum class SummaryTabMode { CURRENT, HISTORY }
 
@@ -283,7 +283,6 @@ fun SpendingSummaryScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 1. Top Bar + Bold Title + Segmented Switcher
@@ -298,7 +297,7 @@ fun SpendingSummaryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Surface(
+                    GlassSurface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
@@ -322,7 +321,7 @@ fun SpendingSummaryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Surface(
+                        GlassSurface(
                             shape = CircleShape,
                             color = if (searchExpanded || filterState.searchQuery.isNotBlank()) {
                                 MaterialTheme.colorScheme.primaryContainer
@@ -353,7 +352,7 @@ fun SpendingSummaryScreen(
                             }
                         }
 
-                        Surface(
+                        GlassSurface(
                             shape = CircleShape,
                             color = if (filterState.activeFilterCount > 0) {
                                 MaterialTheme.colorScheme.primaryContainer
@@ -469,7 +468,7 @@ fun SpendingSummaryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                 color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier
@@ -500,7 +499,7 @@ fun SpendingSummaryScreen(
                             }
 
                             if (focusedPeriodOverride != null) {
-                                Surface(
+                                GlassSurface(
                                     shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     modifier = Modifier
@@ -536,7 +535,7 @@ fun SpendingSummaryScreen(
                                 } else {
                                     "Income only"
                                 }
-                                Surface(
+                                GlassSurface(
                                     shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     modifier = Modifier
@@ -558,7 +557,7 @@ fun SpendingSummaryScreen(
                             }
 
                             if (filterState.activeFilterCount > 0) {
-                                Surface(
+                                GlassSurface(
                                     shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                     color = MaterialTheme.colorScheme.tertiaryContainer,
                                     modifier = Modifier
@@ -668,7 +667,7 @@ fun SpendingSummaryScreen(
 
                     // 2. Expense vs. Income Summary Row Card
                     item(key = "expense_income_card") {
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.Card),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             tonalElevation = 1.dp,
@@ -776,7 +775,7 @@ fun SpendingSummaryScreen(
 
                     // 6. Interactive Donut Chart with Perimeter Category Icon Callouts
                     item(key = "donut_card") {
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.Card),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             tonalElevation = 1.dp,
@@ -865,7 +864,7 @@ fun SpendingSummaryScreen(
                     // 8..N Category Breakdown Rows
                     if (breakdownList.isEmpty()) {
                         item(key = "breakdown_empty") {
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier.fillMaxWidth()
@@ -889,7 +888,7 @@ fun SpendingSummaryScreen(
                             val amountColor = if (showIncomingBreakdown) SageBright else CoralPrimary
                             val tint = Color(item.colorHex)
 
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                                 color = if (isSelected) tint.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier
@@ -1006,7 +1005,7 @@ fun SpendingSummaryScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                 color = MaterialTheme.colorScheme.primaryContainer,
                                 modifier = Modifier
@@ -1036,7 +1035,7 @@ fun SpendingSummaryScreen(
                                 }
                             }
 
-                            Surface(
+                            GlassSurface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier
@@ -1136,7 +1135,7 @@ private fun SummarySegmentedPill(
     rightIcon: ImageVector?,
     onSelect: (Int) -> Unit
 ) {
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Pill),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth()
@@ -1173,7 +1172,7 @@ private fun SegmentOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Pill),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         modifier = modifier
@@ -1252,7 +1251,7 @@ private fun HistoricalPeriodCard(
     val isPositive = SpendingSummaryEngine.isNonNegative(period.netTotal)
     val netText = CurrencyFormatter.formatAmountAuto(period.netTotal, currCfg, showSign = false)
 
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Card),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 1.dp,

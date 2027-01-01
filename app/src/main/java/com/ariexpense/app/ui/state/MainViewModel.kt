@@ -1061,6 +1061,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         )
     }
 
+    fun showAllTransactions() {
+        setTransactionsDateRangeFilter(Long.MIN_VALUE, Long.MAX_VALUE, "All time")
+    }
+
     fun clearTransactionsDateRangeFilter() {
         _transactionsDateRangeFilter.value = null
     }

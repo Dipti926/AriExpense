@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,14 +30,12 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ariexpense.app.R
 import com.ariexpense.app.data.sync.ExternalDataExporters
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsDivider
 import com.ariexpense.app.ui.components.SettingsIconBox
 import com.ariexpense.app.ui.components.SettingsNavRow
@@ -99,7 +98,7 @@ fun ImportExportSettingsScreen(
 
     if (showCsvExportDialog) {
         var range by remember { mutableStateOf(CsvExportRange.ALL) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showCsvExportDialog = false },
             title = { Text("Export CSV File") },
             text = {
@@ -142,7 +141,7 @@ fun ImportExportSettingsScreen(
     }
 
     if (showSheetTemplateDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSheetTemplateDialog = false },
             title = { Text("Google Sheets Template") },
             text = {
@@ -185,7 +184,7 @@ fun ImportExportSettingsScreen(
 
     if (showSheetImportDialog) {
         var urlInput by remember { mutableStateOf("") }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showSheetImportDialog = false },
             title = { Text("Import Google Sheet") },
             text = {
@@ -231,8 +230,7 @@ fun ImportExportSettingsScreen(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -263,7 +261,7 @@ fun ImportExportSettingsScreen(
                     iconTint = PeriwinklePrimary,
                     onClick = onImportCsvFile,
                     trailingContent = {
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.Pill),
                             color = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier
@@ -302,7 +300,7 @@ fun ImportExportSettingsScreen(
                     iconTint = AmberPrimary,
                     onClick = { showSheetImportDialog = true },
                     trailingContent = {
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.Pill),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
@@ -360,7 +358,7 @@ fun ImportExportSettingsScreen(
 
         // Highlighted full-width Google Drive row
         item {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Card),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                 modifier = Modifier

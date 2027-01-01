@@ -35,8 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -63,6 +61,8 @@ import com.ariexpense.app.data.settings.TransactionDensity
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.ExpressivePillSelectorRow
 import com.ariexpense.app.ui.components.ExpressiveProgressBar
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.NetTotalDisplay
 import com.ariexpense.app.ui.components.SettingsDivider
 import com.ariexpense.app.ui.components.SettingsDropdownRow
@@ -133,8 +133,7 @@ fun ThemeStyleSettingsScreen(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -309,7 +308,7 @@ private fun AccentColorPaletteSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalAriHaptics.current
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -331,7 +330,7 @@ private fun AccentColorPaletteSheet(
             AccentColorOption.entries.forEach { option ->
                 val active = option == selected
                 val primary = Color(option.primaryHex)
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(18.dp),
                     color = if (active) primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
@@ -393,7 +392,7 @@ private fun CategoryIconPackSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptics = LocalAriHaptics.current
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -409,7 +408,7 @@ private fun CategoryIconPackSheet(
             Text("Category Icon Pack", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             CategoryIconPack.entries.forEach { pack ->
                 val active = pack == selected
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(18.dp),
                     color = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
                     else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -464,7 +463,7 @@ fun TransactionLayoutSheet(
     var showAccount by remember { mutableStateOf(settings.showAccountNameInTx) }
     var groupByDate by remember { mutableStateOf(settings.groupTxByDateHeader) }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -505,7 +504,7 @@ fun TransactionLayoutSheet(
                 onCheckedChange = { groupByDate = it }
             )
             // Live sample preview row
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.fillMaxWidth()

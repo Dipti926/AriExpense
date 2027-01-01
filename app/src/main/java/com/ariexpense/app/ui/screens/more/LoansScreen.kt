@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens.more
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,11 +38,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -66,6 +63,9 @@ import com.ariexpense.app.data.model.LoanDirection
 import com.ariexpense.app.ui.components.AriDatePickerHost
 import com.ariexpense.app.ui.components.ExpressiveEmptyStateCard
 import com.ariexpense.app.ui.components.ExpressiveProgressBar
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.LoanFilterMode
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.state.computeLoansNetAndFilter
@@ -127,7 +127,7 @@ fun LoansScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = cs.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
@@ -148,7 +148,6 @@ fun LoansScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(cs.background)
         ) {
             Row(
                 modifier = Modifier
@@ -178,7 +177,7 @@ fun LoansScreen(
             }
 
             // One Time | Long Term segmented toggle
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                 color = cs.surfaceContainer,
                 modifier = Modifier
@@ -188,7 +187,7 @@ fun LoansScreen(
                 Row(modifier = Modifier.padding(4.dp)) {
                     LoanCategory.entries.forEach { cat ->
                         val active = cat == selectedCategory
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.Pill),
                             color = if (active) cs.primaryContainer else cs.surfaceContainer,
                             modifier = Modifier
@@ -261,7 +260,7 @@ fun LoansScreen(
                         )
                     }
                 }
-                Surface(
+                GlassSurface(
                     shape = CircleShape,
                     color = if (showSearch) cs.primaryContainer else cs.surfaceContainer,
                     modifier = Modifier
@@ -310,7 +309,7 @@ fun LoansScreen(
                         val ratio = if (loan.principalAmount > 0.0) (loan.paidAmount / loan.principalAmount).toFloat().coerceIn(0f, 1f) else 0f
                         val accent = if (isLent) SageBright else CoralPrimary
 
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(22.dp),
                             color = cs.surfaceContainer,
                             modifier = Modifier
@@ -401,7 +400,7 @@ fun LoansScreen(
         var selectedAccId by remember(activeRepay.id) { mutableStateOf(state.activeAccount?.id.orEmpty()) }
         var settleAll by remember(activeRepay.id) { mutableStateOf(false) }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { repayLoan = null },
             title = { Text("Record Repayment", fontWeight = FontWeight.Bold) },
             text = {
@@ -484,7 +483,7 @@ fun LoansScreen(
         var notes by remember(current) { mutableStateOf(current?.notes.orEmpty()) }
         var showDuePicker by remember { mutableStateOf(false) }
 
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showLoanSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = cs.surfaceContainerLow,

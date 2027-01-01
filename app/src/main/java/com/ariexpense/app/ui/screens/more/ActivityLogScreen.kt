@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens.more
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,13 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +41,8 @@ import com.ariexpense.app.data.local.TransactionEntity
 import com.ariexpense.app.data.model.TransactionType
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.ExpressiveEmptyStateCard
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.state.formatRelativeModifiedHeader
 import com.ariexpense.app.ui.theme.CoralPrimary
@@ -79,7 +78,7 @@ fun ActivityLogScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = cs.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
@@ -99,7 +98,6 @@ fun ActivityLogScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(cs.background)
         ) {
             Row(
                 modifier = Modifier
@@ -156,7 +154,7 @@ fun ActivityLogScreen(
                                 color = cs.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 6.dp)
                             )
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = cs.surfaceContainer,
                                 modifier = Modifier
@@ -192,7 +190,7 @@ fun ActivityLogScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         if (acc != null) {
-                                            Surface(
+                                            GlassSurface(
                                                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                                 color = cs.surfaceContainerHigh
                                             ) {
@@ -223,7 +221,7 @@ fun ActivityLogScreen(
     }
 
     if (showInfoDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showInfoDialog = false },
             title = { Text("About Activity Log", fontWeight = FontWeight.Bold) },
             text = {

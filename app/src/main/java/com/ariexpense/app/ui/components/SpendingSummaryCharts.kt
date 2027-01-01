@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,7 +99,7 @@ fun InteractiveBalanceLineChart(
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val lineColor = if (isPositiveOverall) SageBright else CoralPrimary
 
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Card),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 1.dp,
@@ -131,7 +130,7 @@ fun InteractiveBalanceLineChart(
                 val activePt = scrubbedIndex?.let { points.getOrNull(it) }
                 if (activePt != null) {
                     val ptColor = if (activePt.value >= -0.004) SageBright else CoralPrimary
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.Pill),
                         color = MaterialTheme.colorScheme.surfaceContainerHighest
                     ) {
@@ -393,7 +392,7 @@ fun StackedComparisonBarsCard(
     val maxTotal = max(max(outgoingTotal, incomingTotal), 1.0)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Card),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 1.dp,
@@ -890,7 +889,7 @@ fun HistoricalSummaryTrendChart(
     val chronological = remember(periodsReverseChron) { periodsReverseChron.reversed() }
     var selectedIdx by remember(chronological.size, mode) { mutableStateOf<Int?>(null) }
 
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Card),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 1.dp,
@@ -927,7 +926,7 @@ fun HistoricalSummaryTrendChart(
             val activePeriod = selectedIdx?.let { chronological.getOrNull(it) }
             if (activePeriod != null) {
                 Spacer(Modifier.height(10.dp))
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()

@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,6 +48,7 @@ import com.ariexpense.app.data.model.CategorySpendingSummary
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.ExpenseDonutChart
 import com.ariexpense.app.ui.components.ExpressiveProgressBar
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsIconBox
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
@@ -93,8 +93,7 @@ fun BudgetsScreen(
 
     LazyColumn(
         modifier = modifier
-            .fillMaxSize()
-            .background(cs.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(
             start = 18.dp,
             end = 18.dp,
@@ -144,7 +143,7 @@ fun BudgetsScreen(
             val isOver = state.isOverBudget
             val accent = if (isOver) CoralPrimary else cs.primary
             val pct = (state.budgetRatio * 100f).toInt()
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.HeroCard),
                 color = cs.surfaceContainer,
                 modifier = Modifier
@@ -228,7 +227,7 @@ fun BudgetsScreen(
                             val pillOffsetX = ((maxWidth * todayFraction) - 24.dp)
                                 .coerceIn(0.dp, (maxWidth - 48.dp).coerceAtLeast(0.dp))
                             Column {
-                                Surface(
+                                GlassSurface(
                                     shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                     color = cs.surfaceContainerHighest,
                                     modifier = Modifier.offset(x = pillOffsetX)
@@ -273,7 +272,7 @@ fun BudgetsScreen(
 
         // Expense Breakdown Donut Chart Card
         item {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Card),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -296,7 +295,7 @@ fun BudgetsScreen(
         }
 
         item(key = "budgets_summary_entry") {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Card),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 1.dp,
@@ -356,7 +355,7 @@ fun BudgetsScreen(
             val barColor = if (over) CoralPrimary else Color(cat.colorHex)
             val remaining = cat.budgetLimit - cat.spent
 
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
@@ -409,7 +408,7 @@ fun BudgetsScreen(
         }
 
         item(key = "add_budget_card") {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Card),
                 color = cs.surfaceContainerLow,
                 border = BorderStroke(1.5.dp, cs.outlineVariant.copy(alpha = 0.6f)),

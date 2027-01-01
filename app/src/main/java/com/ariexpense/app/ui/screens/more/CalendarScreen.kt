@@ -30,17 +30,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -60,6 +57,9 @@ import androidx.compose.ui.unit.sp
 import com.ariexpense.app.data.local.TransactionEntity
 import com.ariexpense.app.data.model.TransactionType
 import com.ariexpense.app.ui.components.CategoryIconBadge
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassDropdownMenu
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.CalendarDaySummary
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.state.buildCalendarMonthGrid
@@ -124,7 +124,7 @@ fun CalendarScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = cs.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
@@ -183,7 +183,7 @@ fun CalendarScreen(
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = "Menu", tint = cs.onBackground)
                     }
-                    DropdownMenu(
+                    GlassDropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
@@ -283,7 +283,7 @@ fun CalendarScreen(
             Spacer(Modifier.height(8.dp))
 
             // Monthly summary pill
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                 color = cs.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -380,7 +380,7 @@ fun CalendarScreen(
             }.sortedByDescending { it.timestamp }
         }
         val dayLabel = activeDay.format(DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale.ENGLISH))
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showDaySheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = cs.surfaceContainerLow,
@@ -441,7 +441,7 @@ fun CalendarScreen(
                         items(dayTxs, key = { it.id }) { tx ->
                             val cat = categoryMap[tx.categoryId]
                             val isIncome = tx.type == TransactionType.INCOME.name
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = cs.surfaceContainer,
                                 modifier = Modifier
@@ -508,7 +508,7 @@ private fun CalendarDayCell(
     val bgColor = when {
         isToday -> cs.primaryContainer
         isSelected -> cs.surfaceContainerHigh
-        !day.isCurrentMonth -> cs.background
+        !day.isCurrentMonth -> cs.background.copy(alpha = 0.35f)
         else -> cs.surfaceContainer
     }
     val borderStroke = when {
@@ -518,7 +518,7 @@ private fun CalendarDayCell(
         else -> BorderStroke(0.5.dp, cs.outlineVariant.copy(alpha = 0.2f))
     }
 
-    Surface(
+    GlassSurface(
         shape = shape,
         color = bgColor,
         border = borderStroke,

@@ -28,15 +28,12 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +51,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ariexpense.app.data.local.AccountEntity
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassDropdownMenu
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
@@ -92,7 +92,6 @@ fun AccountsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(cs.background)
     ) {
         Row(
             modifier = Modifier
@@ -123,7 +122,7 @@ fun AccountsScreen(
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = cs.onBackground)
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                GlassDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text("Add Account") },
                         onClick = {
@@ -151,7 +150,7 @@ fun AccountsScreen(
                 val accent = Color(acc.colorHex)
                 val isPositive = acc.currentBalance >= 0.0
 
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(ExpressiveRadii.Card),
                     color = cs.surfaceContainer,
                     border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.22f)),
@@ -194,7 +193,7 @@ fun AccountsScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (acc.isDefault) {
-                                        Surface(
+                                        GlassSurface(
                                             shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                             color = cs.primaryContainer
                                         ) {
@@ -227,7 +226,7 @@ fun AccountsScreen(
 
             // Large outlined + card underneath
             item(key = "add_account_card") {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(ExpressiveRadii.Card),
                     color = cs.surfaceContainerLow,
                     border = BorderStroke(1.5.dp, cs.outlineVariant.copy(alpha = 0.6f)),
@@ -255,7 +254,7 @@ fun AccountsScreen(
 
     val selected = activeAccount
     if (selected != null && !showAdjustDialog && !showEditDialog && !showDeleteConfirm) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { activeAccount = null },
             title = { Text(selected.name, fontWeight = FontWeight.Bold) },
             text = {
@@ -299,7 +298,7 @@ fun AccountsScreen(
 
     if (selected != null && showAdjustDialog) {
         var balText by remember(selected.id) { mutableStateOf(selected.currentBalance.toString()) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showAdjustDialog = false },
             title = { Text("Adjust Balance") },
             text = {
@@ -330,7 +329,7 @@ fun AccountsScreen(
         var name by remember(selected.id) { mutableStateOf(selected.name) }
         var institution by remember(selected.id) { mutableStateOf(selected.institution) }
         var colorHex by remember(selected.id) { mutableLongStateOf(selected.colorHex) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showEditDialog = false },
             title = { Text("Edit Account") },
             text = {
@@ -365,7 +364,7 @@ fun AccountsScreen(
 
     if (selected != null && showDeleteConfirm) {
         val count = state.transactions.count { it.accountId == selected.id || it.toAccountId == selected.id }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete '${selected.name}'?") },
             text = { Text("This account is linked to $count transaction(s). Deleting it removes it from active account selectors.") },

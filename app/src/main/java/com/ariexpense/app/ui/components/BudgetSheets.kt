@@ -22,9 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -73,7 +71,7 @@ fun SortTransactionsBottomSheet(
     var selectedField by remember { mutableStateOf(currentField) }
     var ascending by remember { mutableStateOf(currentAscending) }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -95,7 +93,7 @@ fun SortTransactionsBottomSheet(
 
             SortField.entries.forEach { field ->
                 val isSelected = selectedField == field
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(16.dp),
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
                     else Color.Transparent,
@@ -210,7 +208,7 @@ fun HeatmapDaySheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dateFmt = remember { DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale.ENGLISH) }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,

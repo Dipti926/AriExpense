@@ -44,6 +44,7 @@ import com.ariexpense.app.R
 import com.ariexpense.app.data.settings.AnimationLevel
 import com.ariexpense.app.data.settings.IconStyle
 import com.ariexpense.app.ui.components.IconProvider
+import com.ariexpense.app.ui.components.glassBorder
 import com.ariexpense.app.ui.theme.AmberPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
 import com.ariexpense.app.ui.theme.LocalAppSettings
@@ -287,7 +288,7 @@ fun AriExpressiveFab(
         shape = RoundedCornerShape(ExpressiveRadii.Fab),
         containerColor = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = modifier
+        modifier = modifier.border(glassBorder(), RoundedCornerShape(ExpressiveRadii.Fab))
     ) {
         Icon(
             imageVector = Icons.Rounded.Add,

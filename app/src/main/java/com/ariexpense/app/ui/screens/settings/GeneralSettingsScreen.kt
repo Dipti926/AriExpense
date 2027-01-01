@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -29,9 +29,7 @@ import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,9 +37,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -69,6 +65,9 @@ import com.ariexpense.app.data.settings.WidgetNetWorthPeriod
 import com.ariexpense.app.data.settings.WidgetTheme
 import com.ariexpense.app.ui.components.ExpressivePillSelectorRow
 import com.ariexpense.app.ui.components.ExpressiveSettingsSwitch
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsDivider
 import com.ariexpense.app.ui.components.SettingsNavRow
 import com.ariexpense.app.ui.components.SettingsScreenHeader
@@ -146,7 +145,7 @@ fun GeneralSettingsScreen(
         var selectedIds by remember { mutableStateOf(settings.netWorthWidgetAccountIds) }
         var selectedPeriod by remember { mutableStateOf(settings.netWorthWidgetPeriod) }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showNetWorthWidgetDialog = false },
             title = { Text("Net Worth Widget") },
             text = {
@@ -217,7 +216,7 @@ fun GeneralSettingsScreen(
         var selectedIds by remember { mutableStateOf(settings.cashFlowWidgetAccountIds) }
         var selectedPeriod by remember { mutableStateOf(settings.cashFlowWidgetPeriod) }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showCashFlowWidgetDialog = false },
             title = { Text("Income/Expense Widget") },
             text = {
@@ -286,7 +285,7 @@ fun GeneralSettingsScreen(
 
     if (showBudgetWidgetDialog) {
         var targetId by remember { mutableStateOf(settings.budgetWidgetTargetId) }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showBudgetWidgetDialog = false },
             title = { Text("Budget Widget") },
             text = {
@@ -336,8 +335,7 @@ fun GeneralSettingsScreen(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -463,7 +461,7 @@ private fun HomeCardsReorderSheet(
     }
     var hidden by remember { mutableStateOf(initialHidden) }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -484,7 +482,7 @@ private fun HomeCardsReorderSheet(
             )
             ordered.forEachIndexed { index, card ->
                 var dragOffset by remember { mutableFloatStateOf(0f) }
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
@@ -591,7 +589,7 @@ private fun NavTabsReorderSheet(
     }
     var hidden by remember { mutableStateOf(initialHidden - setOf("HOME", "MORE")) }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -612,7 +610,7 @@ private fun NavTabsReorderSheet(
             )
             ordered.forEachIndexed { index, dest ->
                 val anchored = dest == AriDestination.HOME || dest == AriDestination.MORE
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
