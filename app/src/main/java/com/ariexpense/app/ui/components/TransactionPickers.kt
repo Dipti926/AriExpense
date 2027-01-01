@@ -2,7 +2,6 @@ package com.ariexpense.app.ui.components
 
 import android.app.DatePickerDialog as PlatformDatePickerDialog
 import android.app.TimePickerDialog as PlatformTimePickerDialog
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,14 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -89,7 +86,7 @@ fun ExpressiveAmountKeypad(
     }
     val ops = listOf("+", "-", "×", "÷")
 
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.fillMaxWidth()
@@ -132,7 +129,7 @@ fun ExpressiveAmountKeypad(
                 ) {
                     row.forEach { key ->
                         if (key == "⌫") {
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 modifier = Modifier
@@ -201,7 +198,7 @@ private fun KeypadKey(
         isAccent -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(14.dp),
         color = bg,
         modifier = modifier
@@ -249,6 +246,7 @@ fun AriDatePickerHost(
                 currentDate.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
             }
             val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
+            GlassModalEffect()
             DatePickerDialog(
                 onDismissRequest = onDismiss,
                 confirmButton = {
@@ -269,7 +267,7 @@ fun AriDatePickerHost(
             var day by remember { mutableIntStateOf(currentDate.dayOfMonth) }
             var month by remember { mutableIntStateOf(currentDate.monthValue) }
             var year by remember { mutableIntStateOf(currentDate.year) }
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text("Select Date") },
                 text = {
@@ -346,7 +344,7 @@ fun AriTimePickerHost(
                 initialMinute = currentTime.minute,
                 is24Hour = is24Hour
             )
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text("Select Time") },
                 text = {
@@ -368,7 +366,7 @@ fun AriTimePickerHost(
         DateTimePickerStyle.COMPACT_WHEEL -> {
             var hour by remember { mutableIntStateOf(currentTime.hour) }
             var minute by remember { mutableIntStateOf(currentTime.minute) }
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text("Select Time") },
                 text = {
@@ -426,7 +424,7 @@ private fun WheelCounter(
         }) {
             Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Increase $label")
         }
-        Surface(
+        GlassSurface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {

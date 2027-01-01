@@ -28,12 +28,10 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ArrowDropUp
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +56,8 @@ import com.ariexpense.app.ui.components.AssetsLiabilitiesRatioBar
 import com.ariexpense.app.ui.components.BudgetCycleProgressBar
 import com.ariexpense.app.ui.components.CashFlowAreaChart
 import com.ariexpense.app.ui.components.CategoryIconBadge
+import com.ariexpense.app.ui.components.GlassDropdownMenu
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.NetTotalDisplay
 import com.ariexpense.app.ui.components.ScallopedHeroCard
 import com.ariexpense.app.ui.components.SyncAvatarChip
@@ -116,8 +116,7 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 120.dp + navBottom),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -165,7 +164,7 @@ fun HomeScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        DropdownMenu(
+                        GlassDropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
@@ -211,7 +210,7 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier
@@ -286,7 +285,7 @@ fun HomeScreen(
                             }
                         }
 
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             modifier = Modifier
@@ -349,7 +348,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
+                                GlassSurface(
                                     shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                     color = budgetAccent.copy(alpha = 0.18f)
                                 ) {
@@ -429,7 +428,7 @@ fun HomeScreen(
                 }
 
                 HomeCardType.CASH_FLOW_TREND -> item(key = "card_cashflow") {
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.Card),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
@@ -472,7 +471,7 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Surface(
+                                GlassSurface(
                                     shape = RoundedCornerShape(16.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     modifier = Modifier.weight(1f)
@@ -492,7 +491,7 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                                Surface(
+                                GlassSurface(
                                     shape = RoundedCornerShape(16.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     modifier = Modifier.weight(1f)
@@ -518,7 +517,7 @@ fun HomeScreen(
                 }
 
                 HomeCardType.RECENT_TRANSACTIONS -> item(key = "card_recent") {
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.Card),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.fillMaxWidth()
@@ -611,7 +610,7 @@ fun HomeScreen(
                 }
 
                 HomeCardType.NET_WORTH_SNAPSHOT -> item(key = "card_networth") {
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.Card),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier

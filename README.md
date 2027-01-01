@@ -9,8 +9,8 @@
 <a href="https://dipti926.github.io/AriExpense/">
   <img src="https://img.shields.io/badge/Live_Landing_Page-dipti926.github.io-8EC18B?style=flat-square&logo=githubpages&logoColor=111311&labelColor=0B1523" alt="Live Landing Page" />
 </a>
-<a href="https://github.com/Dipti926/AriExpense/releases/tag/v1.5.0">
-  <img src="https://img.shields.io/badge/Release-v1.5.0_Universal_APK-38A1F3?style=flat-square&logo=android&logoColor=white&labelColor=0B1523" alt="Release v1.5.0" />
+<a href="https://github.com/Dipti926/AriExpense/releases/tag/v2.1.0">
+  <img src="https://img.shields.io/badge/Release-v2.1.0_Universal_APK-38A1F3?style=flat-square&logo=android&logoColor=white&labelColor=0B1523" alt="Release v2.1.0" />
 </a>
 <img src="https://img.shields.io/badge/Android-8.0%2B_(API_26%E2%80%9335)-8EC18B?style=flat-square&labelColor=0B1523" alt="Android 8.0+" />
 <img src="https://img.shields.io/badge/Kotlin_2.0.21-Jetpack_Compose-38A1F3?style=flat-square&logo=kotlin&logoColor=white&labelColor=0B1523" alt="Kotlin 2.0.21 + Jetpack Compose" />
@@ -21,8 +21,9 @@
 <br />
 
 **[Explore Landing Page](https://dipti926.github.io/AriExpense/)** &nbsp;·&nbsp;
-**[Download Universal APK (`v1.5.0`)](https://github.com/Dipti926/AriExpense/releases/download/v1.5.0/AriExpense-v1.5.0-universal.apk)** &nbsp;·&nbsp;
+**[Download Universal APK (`v2.1.0`)](https://github.com/Dipti926/AriExpense/releases/download/v2.1.0/AriExpense-v2.1.0-universal.apk)** &nbsp;·&nbsp;
 **[Google Cloud Sync Setup](CLOUD_SYNC_SETUP.md)** &nbsp;·&nbsp;
+**[Changelog](CHANGELOG.md)** &nbsp;·&nbsp;
 **[Development Progress](PROGRESS.md)**
 
 <p>
@@ -107,7 +108,23 @@ Android Credential Manager (GetSignInWithGoogleOption)
 
 ---
 
+## What's New in v2.1.0
+
+- **Glass interface everywhere:** translucent cards with lit edges over accent-tinted ambient light on every screen, plus real-time blur behind the navigation bar, the Transactions header, sheets and dialogs (Android 12+; near-opaque panels on Android 8–11).
+- **Transactions by month:** the tab opens on the current month. Use the arrows, swipe the header, or tap the month to pick another one. **All time** is in the picker.
+- **Live title suggestions:** typing a title or merchant lists matching earlier entries straight away; tap one to reuse its title and category.
+- **Readable headers:** the Transactions title is now clear in both dark and light mode.
+
+See the [changelog](CHANGELOG.md) for the full list.
+
+---
+
 ## Feature Overview
+
+### Monthly Transactions & Smart Entry
+- **Month Navigation:** Arrows, header swipe, or a year-by-year month picker that marks months with entries, with Expense, Income, and Net totals for the period on screen.
+- **Live Title Suggestions:** Earlier entries appear from the first letter with category, last date, and last amount; entries of the type being added come first.
+- **Search & Filters:** Search by merchant, category, notes, or account within the month, and extend to all time in one tap.
 
 ### All Spending Summary (`Current` & `History` — Zero Paywalls)
 - **Live Reactive Analytics:** Powered by Room + `StateFlow` across customizable recurring cycles (`All Time`, `Every 1–12` days/weeks/months/years, and custom anchor dates) with IST/positive-timezone-safe date picking.
@@ -125,7 +142,8 @@ Android Credential Manager (GetSignInWithGoogleOption)
 - **Budgets:** Root tab & `More → Budgets` shortcut featuring gradient-header hero card, floating `Today` pill, cycle range, days remaining, and overall/category budget creation.
 - **Edit, Delete, and Reorder Data:** Unified manager with 6 tabs (`Accounts`, `Categories`, `Titles`, `Budgets`, `Goals`, `Loans`), drag-to-reorder persisting `sortOrder` in Room, inline editing, and affected-transaction delete confirmations.
 
-### Dynamic Frosted Glass Navigation & Material 3 Expressive Settings
+### Glass Interface & Material 3 Expressive Settings
+- **App-Wide Glass:** Cards, sheets, dialogs, menus, and headers share one glass system that follows the accent color, Material You, and the Light, Dark, and AMOLED themes.
 - **Haze Frosted Glass Bottom Bar:** Floating Material You pill powered by **Haze `1.5.4`** — real-time `RenderEffect` backdrop blur on Android 12+ (API 31+) with a multi-stop translucent scrim fallback on Android 8–11, wallpaper-derived tints, specular edge highlight, spring-animated active pill, and full-bleed edge-to-edge scrolling underneath.
 - **5 Typed DataStore Sub-Screens:** Zero dead switches across **General** (`BiometricPrompt` lock, global haptics, drag-to-reorder Home cards & Navigation tabs), **Theme & Style** (6 accent palettes, Material You toggle, `System`/`Dark`/`Light`/`AMOLED` modes, 4 icon styles, 3 icon packs, list density, net total & progress bar styles, motion scaling), **Transactions** (receipt attachments, auto-add titles, initial input prompts, auto-pay, pinned templates), **Localization** (`en-IN` / `বাংলা` / `हिन्दी`, primary currency, exchange rates, date/clock/weekday formats, `1-2-3` vs `7-8-9` calculator keypad), and **Import & Export**.
 - **Jetpack Glance Home-Screen Widgets:** Live-configurable **Net Worth**, **Income/Expense**, and **Budget** widgets with 5 themes (`System`, `Dark`, `Light`, `Material You Dynamic`, `AMOLED Black`).
@@ -154,8 +172,8 @@ Android Credential Manager (GetSignInWithGoogleOption)
 ### Install the Universal APK
 Grab the latest permanently signed universal APK (supports both 32-bit and 64-bit Android devices):
 
-- **Latest Release:** [`AriExpense v1.5.0`](https://github.com/Dipti926/AriExpense/releases/tag/v1.5.0)
-- **Direct APK:** [`AriExpense-v1.5.0-universal.apk`](https://github.com/Dipti926/AriExpense/releases/download/v1.5.0/AriExpense-v1.5.0-universal.apk)
+- **Latest Release:** [`AriExpense v2.1.0`](https://github.com/Dipti926/AriExpense/releases/tag/v2.1.0)
+- **Direct APK:** [`AriExpense-v2.1.0-universal.apk`](https://github.com/Dipti926/AriExpense/releases/download/v2.1.0/AriExpense-v2.1.0-universal.apk)
 - **Permanent Release SHA-1:** `8B:A5:B8:C7:1B:20:90:FA:D3:73:DB:B5:BC:C7:40:01:8E:F5:C3:04`
 
 ### Build from Source

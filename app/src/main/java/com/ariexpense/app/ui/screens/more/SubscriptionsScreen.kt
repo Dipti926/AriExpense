@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens.more
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,11 +35,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -64,6 +61,8 @@ import com.ariexpense.app.data.model.isNonExpenseCategory
 import com.ariexpense.app.ui.components.AriDatePickerHost
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.ExpressiveEmptyStateCard
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.state.SubscriptionPeriodMode
 import com.ariexpense.app.ui.state.computeSubscriptionTotal
@@ -119,7 +118,7 @@ fun SubscriptionsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = cs.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             FloatingActionButton(
@@ -140,7 +139,6 @@ fun SubscriptionsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(cs.background)
         ) {
             Row(
                 modifier = Modifier
@@ -209,7 +207,7 @@ fun SubscriptionsScreen(
                         val cat = categoryMap[sub.categoryId]
                         val cycle = runCatching { SubscriptionBillingCycle.valueOf(sub.billingCycle) }
                             .getOrDefault(SubscriptionBillingCycle.MONTHLY)
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(22.dp),
                             color = cs.surfaceContainer,
                             modifier = Modifier
@@ -330,7 +328,7 @@ fun SubscriptionsScreen(
         var notes by remember(current) { mutableStateOf(current?.notes.orEmpty()) }
         var showDatePicker by remember { mutableStateOf(false) }
 
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = cs.surfaceContainerLow,

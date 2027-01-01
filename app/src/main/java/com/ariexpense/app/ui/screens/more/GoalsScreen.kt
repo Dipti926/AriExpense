@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,10 +36,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -62,6 +59,9 @@ import com.ariexpense.app.data.local.GoalEntity
 import com.ariexpense.app.ui.components.AriDatePickerHost
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.ExpressiveProgressBar
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassBottomSheet
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.CoralPrimary
 import com.ariexpense.app.ui.theme.ExpressiveRadii
@@ -125,7 +125,6 @@ fun GoalsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(cs.background)
     ) {
         Row(
             modifier = Modifier
@@ -160,7 +159,7 @@ fun GoalsScreen(
         ) {
             // Prominent outlined rounded + card at top
             item(key = "add_goal_card") {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(ExpressiveRadii.Card),
                     color = cs.surfaceContainerLow,
                     border = BorderStroke(1.5.dp, cs.outlineVariant.copy(alpha = 0.6f)),
@@ -197,7 +196,7 @@ fun GoalsScreen(
                     )
                 }
                 items(exampleGoals, key = { it.name }) { preset ->
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(22.dp),
                         color = cs.surfaceContainer.copy(alpha = 0.65f),
                         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
@@ -244,7 +243,7 @@ fun GoalsScreen(
                     val pct = (ratio * 100f).toInt()
                     val accent = Color(goal.colorHex)
 
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.Card),
                         color = cs.surfaceContainer,
                         modifier = Modifier
@@ -329,7 +328,7 @@ fun GoalsScreen(
         var postToAccount by remember(activeGoal.id) { mutableStateOf(true) }
         var selectedAccId by remember(activeGoal.id) { mutableStateOf(state.activeAccount?.id.orEmpty()) }
 
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { contributingGoal = null },
             title = { Text(activeGoal.name, fontWeight = FontWeight.Bold) },
             text = {
@@ -411,7 +410,7 @@ fun GoalsScreen(
         var targetDate by remember(current) { mutableStateOf(current?.targetDate) }
         var showDatePicker by remember { mutableStateOf(false) }
 
-        ModalBottomSheet(
+        GlassBottomSheet(
             onDismissRequest = { showCreateSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = cs.surfaceContainerLow,
@@ -467,7 +466,7 @@ fun GoalsScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     goalIcons.forEach { ik ->
-                        Surface(
+                        GlassSurface(
                             shape = CircleShape,
                             color = if (iconKey == ik) Color(colorHex).copy(alpha = 0.25f) else cs.surfaceContainerHigh,
                             modifier = Modifier

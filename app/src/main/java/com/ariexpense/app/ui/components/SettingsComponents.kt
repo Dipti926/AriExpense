@@ -31,14 +31,12 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -84,7 +82,7 @@ fun SettingsScreenHeader(
             .padding(top = 6.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
+        GlassSurface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier
@@ -145,7 +143,7 @@ fun SettingsSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Card),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 1.dp,
@@ -260,7 +258,7 @@ fun SettingsNavRow(
             trailingContent()
         } else {
             if (!trailingBadge.isNullOrBlank()) {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(ExpressiveRadii.Pill),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
@@ -340,7 +338,7 @@ fun <T> ExpressivePillDropdown(
     val haptics = LocalAriHaptics.current
 
     Box(modifier = modifier) {
-        Surface(
+        GlassSurface(
             shape = RoundedCornerShape(ExpressiveRadii.Pill),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
@@ -369,7 +367,7 @@ fun <T> ExpressivePillDropdown(
                 )
             }
         }
-        DropdownMenu(
+        GlassDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
@@ -494,7 +492,7 @@ fun <T> ExpressivePillSelectorRow(
         ) {
             options.forEach { option ->
                 val active = option == selected
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(ExpressiveRadii.Pill),
                     color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier
@@ -533,7 +531,7 @@ fun GoogleAccountSyncCard(
 ) {
     val haptics = LocalAriHaptics.current
     val isSyncing = syncState == SyncState.SYNCING
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.Card),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp,

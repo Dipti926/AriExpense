@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,13 +19,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +39,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ariexpense.app.data.settings.CurrencyOption
 import com.ariexpense.app.data.settings.SupportedCurrencies
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SettingsScreenHeader
 import com.ariexpense.app.ui.state.MainUiState
 import com.ariexpense.app.ui.theme.AmberPrimary
@@ -66,7 +65,7 @@ fun ExchangeRatesScreen(
         var rateInput by remember(curr.code) {
             mutableStateOf(String.format(Locale.US, "%.4f", currentRate))
         }
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { editingCurrency = null },
             title = { Text("Edit Rate: ${curr.code}") },
             text = {
@@ -106,8 +105,7 @@ fun ExchangeRatesScreen(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -119,7 +117,7 @@ fun ExchangeRatesScreen(
             )
         }
         item {
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.Card),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -162,7 +160,7 @@ fun ExchangeRatesScreen(
         }
         items(targets, key = { it.code }) { curr ->
             val rate = settings.exchangeRates[curr.code] ?: 1.0
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier

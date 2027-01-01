@@ -1,4 +1,14 @@
-# AriExpense — Development Progress (`v1.5.0`)
+# AriExpense — Development Progress (`v2.1.0`)
+
+## Glass Interface, Monthly Transactions & Title Suggestions (`v2.1.0`)
+- **`Glass.kt`:** one glass system for the app. `GlassBackdrop` paints accent-tinted ambient light at the root; `GlassSurface`, `GlassBottomSheet`, `GlassAlertDialog` and `GlassDropdownMenu` replace the Material versions on every screen. `GlassModalState` blurs the app root while a sheet or dialog is open.
+- **`TransactionsScreen.kt` + `MonthNavigator.kt`:** scoped to one month (the current one by default), with a pinned Haze-blurred header, swipe, arrows, month picker and period totals. "All time" reuses `transactionsDateRangeFilter`.
+- **`TransactionsEngine.kt` + `TitleSuggestions.kt`:** month filter, totals and title matching as pure functions, used by both the quick-add sheet and the full-screen editor.
+- **`MainActivity.kt`:** provides `LocalContentColor` at the root, which fixes black text in dark mode.
+- **Release workflow:** release title and notes now come from the matching section of `CHANGELOG.md`.
+- **Tests & Versioning:** added `TransactionsEngineTest.kt`; `versionCode = 13`, `versionName = "2.1.0"`.
+
+---
 
 ## Complete More Hub, 9 Interactive Screens & Frosted Glass Navigation (`v1.5.0`)
 - **`MoreHubScreen.kt` (Re-routed Root of `More` Tab):**

@@ -7,11 +7,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,24 +28,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +71,13 @@ import com.ariexpense.app.ui.components.AddBudgetSheet
 import com.ariexpense.app.ui.components.AddEditTransactionSheet
 import com.ariexpense.app.ui.components.AddWealthItemSheet
 import com.ariexpense.app.ui.components.EditBudgetSheet
+import com.ariexpense.app.ui.components.GlassAlertDialog
+import com.ariexpense.app.ui.components.GlassBackdrop
+import com.ariexpense.app.ui.components.GlassModalState
+import com.ariexpense.app.ui.components.GlassSurface
+import com.ariexpense.app.ui.components.LocalGlassModalState
 import com.ariexpense.app.ui.components.UpdateWealthValuationSheet
+import com.ariexpense.app.ui.components.supportsRealBlur
 import com.ariexpense.app.ui.navigation.AriBottomNavBar
 import com.ariexpense.app.ui.navigation.AriDestination
 import com.ariexpense.app.ui.navigation.AriExpressiveFab
@@ -243,11 +254,10 @@ private fun AppLockOverlay(
     onUnlockClick: () -> Unit
 ) {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        GlassBackdrop(Modifier.matchParentSize())
         Column(
             modifier = Modifier.padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -302,9 +312,25 @@ private fun AriExpenseRoot(
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route ?: AriDestination.HOME.route
     val snackbarHostState = remember { SnackbarHostState() }
-    val isSubRoute = currentRoute.startsWith("settings/") || currentRoute.startsWith("more/")
+    // Budget screens and the full-screen editor place their own buttons where the nav bar would sit.
+    val isSubRoute = currentRoute.startsWith("settings/") || currentRoute.startsWith("more/") ||
+        currentRoute.startsWith("budget/") || currentRoute.startsWith("transaction/")
     val transitionMs = state.settings.transitionDurationMs()
     val hazeState = remember { HazeState() }
+    val modalState = remember { GlassModalState() }
+    val modalBlur by animateDpAsState(
+        targetValue = if (modalState.openCount > 0) 16.dp else 0.dp,
+        animationSpec = tween(transitionMs),
+        label = "modal_blur"
+    )
+
+    // Month shown in Transactions; null follows the current month, including across a month rollover.
+    var transactionsMonthKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val resetTransactionsPeriod = {
+        transactionsMonthKey = null
+        viewModel.clearTransactionsDateRangeFilter()
+        viewModel.setTransactionsAccountFilter(null)
+    }
 
     // Modal Sheet State
     var showAddTxSheet by remember { mutableStateOf(false) }
@@ -320,11 +346,11 @@ private fun AriExpenseRoot(
 
     // Global Import Summary Dialog
     state.lastImportSummary?.let { summary ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = viewModel::clearImportSummary,
             title = { Text("Import Summary") },
             text = {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
@@ -452,659 +478,686 @@ private fun AriExpenseRoot(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+    // Screens draw directly on this Box rather than a Surface, so the default text color is set here;
+    // without it, text with no explicit color renders black even in dark mode.
+    CompositionLocalProvider(
+        LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+        LocalGlassModalState provides modalState
     ) {
-        // Layer 1: Full-bleed NavHost content (sampled by Haze for live frosted glass blur)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(state = hazeState)
-                .statusBarsPadding()
-                .then(if (isSubRoute) Modifier.navigationBarsPadding() else Modifier)
+                .graphicsLayer {
+                    val radius = modalBlur.toPx()
+                    renderEffect = if (radius > 0.5f && supportsRealBlur) {
+                        BlurEffect(radius, radius, TileMode.Clamp)
+                    } else {
+                        null
+                    }
+                }
         ) {
-            NavHost(
-                navController = navController,
-                startDestination = AriDestination.HOME.route,
-                enterTransition = {
-                    if (transitionMs == 0) fadeIn(tween(0))
-                    else slideInHorizontally(tween(transitionMs)) { it / 6 } + fadeIn(tween(transitionMs))
-                },
-                exitTransition = {
-                    if (transitionMs == 0) fadeOut(tween(0))
-                    else fadeOut(tween(transitionMs / 2))
-                },
-                popEnterTransition = {
-                    if (transitionMs == 0) fadeIn(tween(0))
-                    else slideInHorizontally(tween(transitionMs)) { -it / 6 } + fadeIn(tween(transitionMs))
-                },
-                popExitTransition = {
-                    if (transitionMs == 0) fadeOut(tween(0))
-                    else slideOutHorizontally(tween(transitionMs)) { it / 6 } + fadeOut(tween(transitionMs))
-                }
+            // Layer 1: Full-bleed NavHost content (sampled by Haze for live frosted glass blur)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(state = hazeState)
             ) {
-                composable(AriDestination.HOME.route) {
-                    HomeScreen(
-                        state = state,
-                        onSelectAccount = viewModel::selectAccount,
-                        onAddAccountClick = { showAddAccountSheet = true },
-                        onEditBudgetClick = { showOverallBudgetSheet = true },
-                        onOpenSettingsClick = {
-                            navController.navigate(SettingsRoutes.SETTINGS_HOME)
+                GlassBackdrop(Modifier.matchParentSize())
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .then(if (isSubRoute) Modifier.navigationBarsPadding() else Modifier)
+                ) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = AriDestination.HOME.route,
+                        enterTransition = {
+                            if (transitionMs == 0) fadeIn(tween(0))
+                            else slideInHorizontally(tween(transitionMs)) { it / 6 } + fadeIn(tween(transitionMs))
                         },
-                        onOpenTransactionsClick = {
-                            navController.navigate(AriDestination.TRANSACTIONS.route) {
-                                popUpTo(AriDestination.HOME.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                        exitTransition = {
+                            if (transitionMs == 0) fadeOut(tween(0))
+                            else fadeOut(tween(transitionMs / 2))
                         },
-                        onOpenWealthClick = {
-                            navController.navigate(AriDestination.WEALTH.route) {
-                                popUpTo(AriDestination.HOME.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
+                        popEnterTransition = {
+                            if (transitionMs == 0) fadeIn(tween(0))
+                            else slideInHorizontally(tween(transitionMs)) { -it / 6 } + fadeIn(tween(transitionMs))
                         },
-                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
-                        onEditTransactionClick = { tx ->
-                            editingTx = tx
-                            defaultTxTimestamp = null
-                            showAddTxSheet = true
-                        },
-                        onSyncNowClick = viewModel::syncNow
-                    )
-                }
-                composable(AriDestination.TRANSACTIONS.route) {
-                    TransactionsScreen(
-                        state = state,
-                        onEditTransaction = { tx ->
-                            editingTx = tx
-                            defaultTxTimestamp = null
-                            showAddTxSheet = true
-                        },
-                        onDeleteTransaction = viewModel::deleteTransaction,
-                        onImportClick = {
-                            onBeforeExternalActivity()
-                            importDocumentLauncher.launch(arrayOf("*/*"))
-                        },
-                        onQuickLogPinned = viewModel::quickLogPinnedTransaction,
-                        onMarkScheduledPaid = viewModel::markScheduledPaid,
-                        onClearDateRangeFilter = viewModel::clearTransactionsDateRangeFilter,
-                        onClearAccountFilter = { viewModel.setTransactionsAccountFilter(null) }
-                    )
-                }
-                composable(AriDestination.BUDGETS.route) {
-                    BudgetsScreen(
-                        state = state,
-                        onEditOverallBudget = { showOverallBudgetSheet = true },
-                        onEditCategoryBudget = { editingCategoryBudget = it },
-                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
-                        onAddBudgetClick = { showAddBudgetSheet = true },
-                        onOpenBudgetDetail = { navController.navigate(BudgetRoutes.BUDGET_DETAIL) },
-                        onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) }
-                    )
-                }
-                composable(AriDestination.WEALTH.route) {
-                    WealthScreen(
-                        state = state,
-                        onShiftMonth = viewModel::shiftWealthMonth,
-                        onWealthItemClick = { editingWealthItem = it },
-                        onAddWealthItemClick = { showAddWealthSheet = true }
-                    )
-                }
-                composable(AriDestination.MORE.route) {
-                    MoreHubScreen(
-                        state = state,
-                        onOpenSettings = { navController.navigate(SettingsRoutes.SETTINGS_HOME) },
-                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
-                        onOpenGoogleDrive = { navController.navigate(SettingsRoutes.GOOGLE_DRIVE) },
-                        onSignInClick = {
-                            onBeforeExternalActivity()
-                            viewModel.signInWithGoogle(context)
-                        },
-                        onSyncNowClick = viewModel::syncNow,
-                        onOpenCalendar = { navController.navigate(MoreRoutes.CALENDAR) },
-                        onOpenActivityLog = { navController.navigate(MoreRoutes.ACTIVITY_LOG) },
-                        onOpenSubscriptions = { navController.navigate(MoreRoutes.SUBSCRIPTIONS) },
-                        onOpenScheduled = { navController.navigate(MoreRoutes.SCHEDULED) },
-                        onOpenGoals = { navController.navigate(MoreRoutes.GOALS) },
-                        onOpenLoans = { navController.navigate(MoreRoutes.LOANS) },
-                        onOpenAccounts = { navController.navigate(MoreRoutes.ACCOUNTS) },
-                        onOpenBudgets = { navController.navigate(MoreRoutes.BUDGETS) },
-                        onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) }
-                    )
-                }
-                composable(SettingsRoutes.SETTINGS_HOME) {
-                    SettingsHubScreen(
-                        state = state,
-                        onOpenGeneral = { navController.navigate(SettingsRoutes.GENERAL) },
-                        onOpenThemeStyle = { navController.navigate(SettingsRoutes.THEME) },
-                        onOpenTransactions = { navController.navigate(SettingsRoutes.TRANSACTIONS) },
-                        onOpenLocalization = { navController.navigate(SettingsRoutes.LOCALIZATION) },
-                        onOpenImportExport = { navController.navigate(SettingsRoutes.IMPORT_EXPORT) },
-                        onOpenGoogleDrive = { navController.navigate(SettingsRoutes.GOOGLE_DRIVE) },
-                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
-                        onSignInClick = {
-                            onBeforeExternalActivity()
-                            viewModel.signInWithGoogle(context)
-                        },
-                        onSyncNowClick = viewModel::syncNow,
-                        onBack = { navController.popBackStack() }
-                    )
-                }
-                // 9 More Hub interactive feature routes
-                composable(MoreRoutes.CALENDAR) {
-                    CalendarScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onAddTransactionForDate = { millis ->
-                            editingTx = null
-                            defaultTxTimestamp = millis
-                            showAddTxSheet = true
-                        },
-                        onEditTransaction = { tx ->
-                            editingTx = tx
-                            defaultTxTimestamp = null
-                            showAddTxSheet = true
+                        popExitTransition = {
+                            if (transitionMs == 0) fadeOut(tween(0))
+                            else slideOutHorizontally(tween(transitionMs)) { it / 6 } + fadeOut(tween(transitionMs))
                         }
-                    )
-                }
-                composable(MoreRoutes.ACTIVITY_LOG) {
-                    ActivityLogScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onAddTransaction = {
-                            editingTx = null
-                            defaultTxTimestamp = null
-                            showAddTxSheet = true
-                        },
-                        onEditTransaction = { tx ->
-                            editingTx = tx
-                            defaultTxTimestamp = null
-                            showAddTxSheet = true
-                        }
-                    )
-                }
-                composable(MoreRoutes.SUBSCRIPTIONS) {
-                    SubscriptionsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onSaveSubscription = viewModel::saveSubscription,
-                        onToggleActive = viewModel::toggleSubscriptionActive,
-                        onLogPayment = viewModel::logSubscriptionPayment,
-                        onDeleteSubscription = viewModel::deleteSubscription
-                    )
-                }
-                composable(MoreRoutes.SCHEDULED) {
-                    ScheduledTransactionsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onSave = viewModel::saveScheduledTransaction,
-                        onMarkPaid = viewModel::markScheduledPaid,
-                        onDelete = viewModel::deleteScheduledTransaction
-                    )
-                }
-                composable(MoreRoutes.GOALS) {
-                    GoalsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
-                        onSaveGoal = viewModel::saveGoal,
-                        onContribute = viewModel::contributeToGoal,
-                        onDeleteGoal = viewModel::deleteGoal
-                    )
-                }
-                composable(MoreRoutes.LOANS) {
-                    LoansScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
-                        onSaveLoan = viewModel::saveLoan,
-                        onRecordRepayment = viewModel::recordLoanRepayment,
-                        onDeleteLoan = viewModel::deleteLoan
-                    )
-                }
-                composable(MoreRoutes.ACCOUNTS) {
-                    AccountsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
-                        onAddAccountClick = { showAddAccountSheet = true },
-                        onOpenAccountTransactions = { accId ->
-                            viewModel.setTransactionsAccountFilter(accId)
-                            navController.navigate(AriDestination.TRANSACTIONS.route) {
-                                popUpTo(AriDestination.HOME.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        onUpdateAccount = viewModel::updateAccount,
-                        onSetPrimaryAccount = viewModel::setPrimaryAccount,
-                        onAdjustBalance = viewModel::adjustAccountBalance,
-                        onDeleteAccount = viewModel::deleteAccount
-                    )
-                }
-                composable(MoreRoutes.BUDGETS) {
-                    BudgetsScreen(
-                        state = state,
-                        onEditOverallBudget = { showOverallBudgetSheet = true },
-                        onEditCategoryBudget = { editingCategoryBudget = it },
-                        onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
-                        showBackButton = true,
-                        onBack = { navController.popBackStack() },
-                        onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
-                        onAddBudgetClick = { showAddBudgetSheet = true }
-                    )
-                }
-                composable(MoreRoutes.DATA_MANAGER) {
-                    DataManagerScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onReorderAccounts = viewModel::reorderAccounts,
-                        onUpdateAccount = viewModel::updateAccount,
-                        onDeleteAccount = viewModel::deleteAccount,
-                        onReorderCategories = viewModel::reorderCategories,
-                        onSaveCategory = viewModel::saveCategory,
-                        onDeleteCategory = viewModel::deleteCategory,
-                        onRenameTitle = viewModel::renameTransactionTitle,
-                        onDeleteTitle = viewModel::deleteTransactionsByTitle,
-                        onReorderBudgets = viewModel::reorderBudgets,
-                        onUpdateBudget = { bud, newLimit ->
-                            viewModel.updateBudgetForMonth(bud.monthKey, bud.categoryId, newLimit)
-                        },
-                        onDeleteBudget = viewModel::deleteBudget,
-                        onReorderGoals = viewModel::reorderGoals,
-                        onUpdateGoal = { goal, newName, newTarget ->
-                            viewModel.saveGoal(goal.id, newName, newTarget, goal.savedAmount, goal.targetDate, goal.iconName, goal.colorHex)
-                        },
-                        onDeleteGoal = viewModel::deleteGoal,
-                        onReorderLoans = viewModel::reorderLoans,
-                        onUpdateLoan = { loan, newTitle, newPrincipal ->
-                            viewModel.saveLoan(
-                                existingId = loan.id,
-                                title = newTitle,
-                                personOrLender = loan.personOrLender,
-                                loanCategory = runCatching { com.ariexpense.app.data.model.LoanCategory.valueOf(loan.loanCategory) }
-                                    .getOrDefault(com.ariexpense.app.data.model.LoanCategory.ONE_TIME),
-                                direction = runCatching { com.ariexpense.app.data.model.LoanDirection.valueOf(loan.direction) }
-                                    .getOrDefault(com.ariexpense.app.data.model.LoanDirection.LENT),
-                                principalAmount = newPrincipal,
-                                paidAmount = loan.paidAmount,
-                                interestRate = loan.interestRate,
-                                startDate = loan.startDate,
-                                dueDate = loan.dueDate,
-                                notes = loan.notes
+                    ) {
+                        composable(AriDestination.HOME.route) {
+                            HomeScreen(
+                                state = state,
+                                onSelectAccount = viewModel::selectAccount,
+                                onAddAccountClick = { showAddAccountSheet = true },
+                                onEditBudgetClick = { showOverallBudgetSheet = true },
+                                onOpenSettingsClick = {
+                                    navController.navigate(SettingsRoutes.SETTINGS_HOME)
+                                },
+                                onOpenTransactionsClick = {
+                                    resetTransactionsPeriod()
+                                    navController.navigate(AriDestination.TRANSACTIONS.route) {
+                                        popUpTo(AriDestination.HOME.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                onOpenWealthClick = {
+                                    navController.navigate(AriDestination.WEALTH.route) {
+                                        popUpTo(AriDestination.HOME.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
+                                onEditTransactionClick = { tx ->
+                                    editingTx = tx
+                                    defaultTxTimestamp = null
+                                    showAddTxSheet = true
+                                },
+                                onSyncNowClick = viewModel::syncNow
                             )
-                        },
-                        onDeleteLoan = viewModel::deleteLoan
-                    )
-                }
-                composable(SettingsRoutes.GENERAL) {
-                    GeneralSettingsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onBiometricLockChange = viewModel::setBiometricLockMode,
-                        onHapticChange = viewModel::setHapticFeedbackEnabled,
-                        onHomeCardsSave = viewModel::setHomeCardsConfig,
-                        onNavTabsSave = viewModel::setNavTabsConfig,
-                        onNetWorthWidgetSave = viewModel::setNetWorthWidgetConfig,
-                        onCashFlowWidgetSave = viewModel::setCashFlowWidgetConfig,
-                        onBudgetWidgetSave = viewModel::setBudgetWidgetTarget,
-                        onWidgetThemeChange = viewModel::setWidgetTheme,
-                        onMessage = viewModel::showMessage
-                    )
-                }
-                composable(SettingsRoutes.THEME) {
-                    ThemeStyleSettingsScreen(
-                        onBack = { navController.popBackStack() },
-                        onAccentColorSelect = viewModel::setAccentColor,
-                        onMaterialYouChange = viewModel::setMaterialYouEnabled,
-                        onThemeModeSelect = viewModel::setThemeMode,
-                        onIconStyleSelect = viewModel::setIconStyle,
-                        onCategoryIconPackSelect = viewModel::setCategoryIconPack,
-                        onTransactionLayoutSave = viewModel::setTransactionLayout,
-                        onNetTotalStyleSelect = viewModel::setNetTotalStyle,
-                        onProgressBarStyleSelect = viewModel::setProgressBarStyle,
-                        onAnimationLevelSelect = viewModel::setAnimationLevel
-                    )
-                }
-                composable(SettingsRoutes.TRANSACTIONS) {
-                    TransactionsSettingsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onTransactionLayoutSave = viewModel::setTransactionLayout,
-                        onAttachmentsChange = viewModel::setShowAttachmentsButton,
-                        onAutoAddTitlesChange = viewModel::setAutoAddTitles,
-                        onInitialPromptSelect = viewModel::setInitialInputPrompt,
-                        onAutoPayChange = viewModel::setAutoPayScheduled,
-                        onPaidDateModeSelect = viewModel::setScheduledPaidDateMode,
-                        onConfirmAmountModeSelect = viewModel::setConfirmAmountMode,
-                        onBillRemindersSave = viewModel::setBillRemindersConfig,
-                        onOpenPinnedTransactions = { navController.navigate(SettingsRoutes.PINNED_TRANSACTIONS) },
-                        onOpenScheduledTransactions = { navController.navigate(SettingsRoutes.SCHEDULED_TRANSACTIONS) },
-                        onMessage = viewModel::showMessage
-                    )
-                }
-                composable(SettingsRoutes.PINNED_TRANSACTIONS) {
-                    PinnedTransactionsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onQuickLog = viewModel::quickLogPinnedTransaction,
-                        onSave = viewModel::savePinnedTransaction,
-                        onDelete = viewModel::deletePinnedTransaction,
-                        onReorder = viewModel::reorderPinnedTransactions
-                    )
-                }
-                composable(SettingsRoutes.SCHEDULED_TRANSACTIONS) {
-                    ScheduledTransactionsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onSave = viewModel::saveScheduledTransaction,
-                        onMarkPaid = viewModel::markScheduledPaid,
-                        onDelete = viewModel::deleteScheduledTransaction
-                    )
-                }
-                composable(SettingsRoutes.LOCALIZATION) {
-                    LocalizationSettingsScreen(
-                        onBack = { navController.popBackStack() },
-                        onLanguageSelect = viewModel::setAppLanguage,
-                        onOpenExchangeRates = { navController.navigate(SettingsRoutes.EXCHANGE_RATES) },
-                        onPrimaryCurrencySelect = viewModel::setPrimaryCurrency,
-                        onDateTimePickerStyleSelect = viewModel::setDateTimePickerStyle,
-                        onClockFormatSelect = viewModel::setClockFormat,
-                        onDateFormatSelect = viewModel::setDateFormatStyle,
-                        onFirstWeekdaySelect = viewModel::setFirstWeekday,
-                        onKeypadFormatSave = viewModel::setKeypadFormat,
-                        onNumberFormatSelect = viewModel::setNumberFormatStyle
-                    )
-                }
-                composable(SettingsRoutes.EXCHANGE_RATES) {
-                    ExchangeRatesScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onUpdateRate = viewModel::setExchangeRate,
-                        onRefreshOnline = viewModel::refreshExchangeRatesOnline
-                    )
-                }
-                composable(SettingsRoutes.IMPORT_EXPORT) {
-                    ImportExportSettingsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onExportCsv = { start, end ->
-                            pendingCsvRange = start to end
-                            onBeforeExternalActivity()
-                            exportCsvLauncher.launch("ariexpense_transactions.csv")
-                        },
-                        onDownloadCsvTemplate = {
-                            onBeforeExternalActivity()
-                            exportCsvTemplateLauncher.launch("AriExpense_CSV_Template.csv")
-                        },
-                        onImportCsvFile = {
-                            onBeforeExternalActivity()
-                            importDocumentLauncher.launch(arrayOf("*/*"))
-                        },
-                        onImportGoogleSheetUrl = viewModel::importFromGoogleSheetUrl,
-                        onExportCashewSql = {
-                            onBeforeExternalActivity()
-                            exportCashewSqlLauncher.launch("AriExpense_Cashew_Backup.sql")
-                        },
-                        onImportCashewFile = {
-                            onBeforeExternalActivity()
-                            importDocumentLauncher.launch(arrayOf("*/*"))
-                        },
-                        onOpenGoogleDrive = { navController.navigate(SettingsRoutes.GOOGLE_DRIVE) },
-                        onExportExternalJson = {
-                            onBeforeExternalActivity()
-                            exportExternalJsonLauncher.launch("ariexpense_full_export.json")
-                        },
-                        onMessage = viewModel::showMessage
-                    )
-                }
-                composable(SettingsRoutes.GOOGLE_DRIVE) {
-                    GoogleDriveSyncScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onSignInClick = {
-                            onBeforeExternalActivity()
-                            viewModel.signInWithGoogle(context)
-                        },
-                        onSignOutClick = viewModel::signOut,
-                        onSyncNowClick = viewModel::syncNow,
-                        onRestoreClick = viewModel::restoreFromCloud,
-                        onAutoSyncChange = viewModel::updateAutoSync,
-                        onDisplayNameSave = viewModel::updateDisplayName
-                    )
-                }
-                composable(SettingsRoutes.SUMMARY) {
-                    SpendingSummaryScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onAddTransaction = {
-                            editingTx = null
-                            defaultTxTimestamp = null
-                            showAddTxSheet = true
-                        },
-                        onEditTransaction = { tx ->
-                            editingTx = tx
-                            defaultTxTimestamp = null
-                            showAddTxSheet = true
-                        },
-                        onSavePeriodConfig = viewModel::setSummaryPeriodConfig,
-                        onSaveClassificationOptions = viewModel::setSummaryClassificationOptions,
-                        onSaveHistoryChartMode = viewModel::setSummaryHistoryChartMode,
-                        onViewAllTransactions = { startMs, endMs, label ->
-                            if (startMs != null && endMs != null && label != null) {
-                                viewModel.setTransactionsDateRangeFilter(startMs, endMs, label)
-                            } else {
-                                viewModel.clearTransactionsDateRangeFilter()
-                            }
-                            navController.navigate(AriDestination.TRANSACTIONS.route) {
-                                popUpTo(AriDestination.HOME.route) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
                         }
-                    )
-                }
-                composable(BudgetRoutes.BUDGET_DETAIL) {
-                    BudgetDetailScreen(
-                        state = state,
-                        monthKey = state.currentMonthKey,
-                        onBack = { navController.popBackStack() },
-                        onEditBudget = { showOverallBudgetSheet = true },
-                        onEditCategoryLimit = { editingCategoryBudget = it },
-                        onOpenSpendingLimits = { navController.navigate(BudgetRoutes.SPENDING_LIMITS) },
-                        onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) },
-                        onApplySort = viewModel::setSortPreference,
-                        onEditTransaction = { tx -> navController.navigate(BudgetRoutes.editTransaction(tx.id)) },
-                        onAddTransaction = { navController.navigate(BudgetRoutes.ADD_TRANSACTION) }
-                    )
-                }
-                composable(BudgetRoutes.BUDGET_DETAIL_WITH_MONTH) { backStackEntry ->
-                    val monthKey = backStackEntry.arguments?.getString("monthKey") ?: state.currentMonthKey
-                    BudgetDetailScreen(
-                        state = state,
-                        monthKey = monthKey,
-                        onBack = { navController.popBackStack() },
-                        onEditBudget = { showOverallBudgetSheet = true },
-                        onEditCategoryLimit = { editingCategoryBudget = it },
-                        onOpenSpendingLimits = { navController.navigate(BudgetRoutes.SPENDING_LIMITS) },
-                        onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) },
-                        onApplySort = viewModel::setSortPreference,
-                        onEditTransaction = { tx -> navController.navigate(BudgetRoutes.editTransaction(tx.id)) },
-                        onAddTransaction = { navController.navigate(BudgetRoutes.ADD_TRANSACTION) }
-                    )
-                }
-                composable(BudgetRoutes.SPENDING_LIMITS) {
-                    SpendingLimitsScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onSetLimitTotalType = viewModel::setLimitTotalType,
-                        onSetLimitMode = viewModel::setSpendingLimitMode,
-                        onEditCategoryLimit = { editingCategoryBudget = it }
-                    )
-                }
-                composable(BudgetRoutes.BUDGET_HISTORY) {
-                    BudgetHistoryScreen(
-                        state = state,
-                        onBack = { navController.popBackStack() },
-                        onEditBudget = { showOverallBudgetSheet = true },
-                        onOpenPeriodDetail = { mk -> navController.navigate(BudgetRoutes.budgetDetailForMonth(mk)) }
-                    )
-                }
-                composable(BudgetRoutes.ADD_TRANSACTION) {
-                    TransactionEditorScreen(
-                        existing = null,
-                        accounts = state.accounts,
-                        categories = state.categories,
-                        defaultAccountId = state.activeAccount?.id,
-                        onBack = { navController.popBackStack() },
-                        onSave = { id, title, amount, type, catId, accId, toAccId, ts, notes ->
-                            viewModel.saveTransaction(id, title, amount, type, catId, accId, toAccId, ts, notes)
-                            navController.popBackStack()
-                        },
-                        onDelete = null
-                    )
-                }
-                composable(BudgetRoutes.EDIT_TRANSACTION) { backStackEntry ->
-                    val txId = backStackEntry.arguments?.getString("txId")
-                    val existing = state.transactions.firstOrNull { it.id == txId }
-                    TransactionEditorScreen(
-                        existing = existing,
-                        accounts = state.accounts,
-                        categories = state.categories,
-                        defaultAccountId = state.activeAccount?.id,
-                        onBack = { navController.popBackStack() },
-                        onSave = { id, title, amount, type, catId, accId, toAccId, ts, notes ->
-                            viewModel.saveTransaction(id, title, amount, type, catId, accId, toAccId, ts, notes)
-                            navController.popBackStack()
-                        },
-                        onDelete = existing?.let { tx ->
-                            {
-                                viewModel.deleteTransaction(tx.id)
-                                navController.popBackStack()
-                            }
+                        composable(AriDestination.TRANSACTIONS.route) {
+                            TransactionsScreen(
+                                state = state,
+                                onEditTransaction = { tx ->
+                                    editingTx = tx
+                                    defaultTxTimestamp = null
+                                    showAddTxSheet = true
+                                },
+                                onDeleteTransaction = viewModel::deleteTransaction,
+                                onImportClick = {
+                                    onBeforeExternalActivity()
+                                    importDocumentLauncher.launch(arrayOf("*/*"))
+                                },
+                                onQuickLogPinned = viewModel::quickLogPinnedTransaction,
+                                onMarkScheduledPaid = viewModel::markScheduledPaid,
+                                onClearDateRangeFilter = viewModel::clearTransactionsDateRangeFilter,
+                                onClearAccountFilter = { viewModel.setTransactionsAccountFilter(null) },
+                                selectedMonthKey = transactionsMonthKey ?: state.currentMonthKey,
+                                onSelectMonth = { monthKey ->
+                                    transactionsMonthKey = monthKey.takeIf { it != state.currentMonthKey }
+                                    viewModel.clearTransactionsDateRangeFilter()
+                                },
+                                onShowAllTime = viewModel::showAllTransactions
+                            )
                         }
-                    )
+                        composable(AriDestination.BUDGETS.route) {
+                            BudgetsScreen(
+                                state = state,
+                                onEditOverallBudget = { showOverallBudgetSheet = true },
+                                onEditCategoryBudget = { editingCategoryBudget = it },
+                                onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
+                                onAddBudgetClick = { showAddBudgetSheet = true },
+                                onOpenBudgetDetail = { navController.navigate(BudgetRoutes.BUDGET_DETAIL) },
+                                onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) }
+                            )
+                        }
+                        composable(AriDestination.WEALTH.route) {
+                            WealthScreen(
+                                state = state,
+                                onShiftMonth = viewModel::shiftWealthMonth,
+                                onWealthItemClick = { editingWealthItem = it },
+                                onAddWealthItemClick = { showAddWealthSheet = true }
+                            )
+                        }
+                        composable(AriDestination.MORE.route) {
+                            MoreHubScreen(
+                                state = state,
+                                onOpenSettings = { navController.navigate(SettingsRoutes.SETTINGS_HOME) },
+                                onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
+                                onOpenGoogleDrive = { navController.navigate(SettingsRoutes.GOOGLE_DRIVE) },
+                                onSignInClick = {
+                                    onBeforeExternalActivity()
+                                    viewModel.signInWithGoogle(context)
+                                },
+                                onSyncNowClick = viewModel::syncNow,
+                                onOpenCalendar = { navController.navigate(MoreRoutes.CALENDAR) },
+                                onOpenActivityLog = { navController.navigate(MoreRoutes.ACTIVITY_LOG) },
+                                onOpenSubscriptions = { navController.navigate(MoreRoutes.SUBSCRIPTIONS) },
+                                onOpenScheduled = { navController.navigate(MoreRoutes.SCHEDULED) },
+                                onOpenGoals = { navController.navigate(MoreRoutes.GOALS) },
+                                onOpenLoans = { navController.navigate(MoreRoutes.LOANS) },
+                                onOpenAccounts = { navController.navigate(MoreRoutes.ACCOUNTS) },
+                                onOpenBudgets = { navController.navigate(MoreRoutes.BUDGETS) },
+                                onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) }
+                            )
+                        }
+                        composable(SettingsRoutes.SETTINGS_HOME) {
+                            SettingsHubScreen(
+                                state = state,
+                                onOpenGeneral = { navController.navigate(SettingsRoutes.GENERAL) },
+                                onOpenThemeStyle = { navController.navigate(SettingsRoutes.THEME) },
+                                onOpenTransactions = { navController.navigate(SettingsRoutes.TRANSACTIONS) },
+                                onOpenLocalization = { navController.navigate(SettingsRoutes.LOCALIZATION) },
+                                onOpenImportExport = { navController.navigate(SettingsRoutes.IMPORT_EXPORT) },
+                                onOpenGoogleDrive = { navController.navigate(SettingsRoutes.GOOGLE_DRIVE) },
+                                onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
+                                onSignInClick = {
+                                    onBeforeExternalActivity()
+                                    viewModel.signInWithGoogle(context)
+                                },
+                                onSyncNowClick = viewModel::syncNow,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                        // 9 More Hub interactive feature routes
+                        composable(MoreRoutes.CALENDAR) {
+                            CalendarScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onAddTransactionForDate = { millis ->
+                                    editingTx = null
+                                    defaultTxTimestamp = millis
+                                    showAddTxSheet = true
+                                },
+                                onEditTransaction = { tx ->
+                                    editingTx = tx
+                                    defaultTxTimestamp = null
+                                    showAddTxSheet = true
+                                }
+                            )
+                        }
+                        composable(MoreRoutes.ACTIVITY_LOG) {
+                            ActivityLogScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onAddTransaction = {
+                                    editingTx = null
+                                    defaultTxTimestamp = null
+                                    showAddTxSheet = true
+                                },
+                                onEditTransaction = { tx ->
+                                    editingTx = tx
+                                    defaultTxTimestamp = null
+                                    showAddTxSheet = true
+                                }
+                            )
+                        }
+                        composable(MoreRoutes.SUBSCRIPTIONS) {
+                            SubscriptionsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onSaveSubscription = viewModel::saveSubscription,
+                                onToggleActive = viewModel::toggleSubscriptionActive,
+                                onLogPayment = viewModel::logSubscriptionPayment,
+                                onDeleteSubscription = viewModel::deleteSubscription
+                            )
+                        }
+                        composable(MoreRoutes.SCHEDULED) {
+                            ScheduledTransactionsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onSave = viewModel::saveScheduledTransaction,
+                                onMarkPaid = viewModel::markScheduledPaid,
+                                onDelete = viewModel::deleteScheduledTransaction
+                            )
+                        }
+                        composable(MoreRoutes.GOALS) {
+                            GoalsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
+                                onSaveGoal = viewModel::saveGoal,
+                                onContribute = viewModel::contributeToGoal,
+                                onDeleteGoal = viewModel::deleteGoal
+                            )
+                        }
+                        composable(MoreRoutes.LOANS) {
+                            LoansScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
+                                onSaveLoan = viewModel::saveLoan,
+                                onRecordRepayment = viewModel::recordLoanRepayment,
+                                onDeleteLoan = viewModel::deleteLoan
+                            )
+                        }
+                        composable(MoreRoutes.ACCOUNTS) {
+                            AccountsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
+                                onAddAccountClick = { showAddAccountSheet = true },
+                                onOpenAccountTransactions = { accId ->
+                                    viewModel.setTransactionsAccountFilter(accId)
+                                    viewModel.showAllTransactions()
+                                    navController.navigate(AriDestination.TRANSACTIONS.route) {
+                                        popUpTo(AriDestination.HOME.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                onUpdateAccount = viewModel::updateAccount,
+                                onSetPrimaryAccount = viewModel::setPrimaryAccount,
+                                onAdjustBalance = viewModel::adjustAccountBalance,
+                                onDeleteAccount = viewModel::deleteAccount
+                            )
+                        }
+                        composable(MoreRoutes.BUDGETS) {
+                            BudgetsScreen(
+                                state = state,
+                                onEditOverallBudget = { showOverallBudgetSheet = true },
+                                onEditCategoryBudget = { editingCategoryBudget = it },
+                                onOpenSummary = { navController.navigate(SettingsRoutes.SUMMARY) },
+                                showBackButton = true,
+                                onBack = { navController.popBackStack() },
+                                onOpenDataManager = { navController.navigate(MoreRoutes.DATA_MANAGER) },
+                                onAddBudgetClick = { showAddBudgetSheet = true }
+                            )
+                        }
+                        composable(MoreRoutes.DATA_MANAGER) {
+                            DataManagerScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onReorderAccounts = viewModel::reorderAccounts,
+                                onUpdateAccount = viewModel::updateAccount,
+                                onDeleteAccount = viewModel::deleteAccount,
+                                onReorderCategories = viewModel::reorderCategories,
+                                onSaveCategory = viewModel::saveCategory,
+                                onDeleteCategory = viewModel::deleteCategory,
+                                onRenameTitle = viewModel::renameTransactionTitle,
+                                onDeleteTitle = viewModel::deleteTransactionsByTitle,
+                                onReorderBudgets = viewModel::reorderBudgets,
+                                onUpdateBudget = { bud, newLimit ->
+                                    viewModel.updateBudgetForMonth(bud.monthKey, bud.categoryId, newLimit)
+                                },
+                                onDeleteBudget = viewModel::deleteBudget,
+                                onReorderGoals = viewModel::reorderGoals,
+                                onUpdateGoal = { goal, newName, newTarget ->
+                                    viewModel.saveGoal(goal.id, newName, newTarget, goal.savedAmount, goal.targetDate, goal.iconName, goal.colorHex)
+                                },
+                                onDeleteGoal = viewModel::deleteGoal,
+                                onReorderLoans = viewModel::reorderLoans,
+                                onUpdateLoan = { loan, newTitle, newPrincipal ->
+                                    viewModel.saveLoan(
+                                        existingId = loan.id,
+                                        title = newTitle,
+                                        personOrLender = loan.personOrLender,
+                                        loanCategory = runCatching { com.ariexpense.app.data.model.LoanCategory.valueOf(loan.loanCategory) }
+                                            .getOrDefault(com.ariexpense.app.data.model.LoanCategory.ONE_TIME),
+                                        direction = runCatching { com.ariexpense.app.data.model.LoanDirection.valueOf(loan.direction) }
+                                            .getOrDefault(com.ariexpense.app.data.model.LoanDirection.LENT),
+                                        principalAmount = newPrincipal,
+                                        paidAmount = loan.paidAmount,
+                                        interestRate = loan.interestRate,
+                                        startDate = loan.startDate,
+                                        dueDate = loan.dueDate,
+                                        notes = loan.notes
+                                    )
+                                },
+                                onDeleteLoan = viewModel::deleteLoan
+                            )
+                        }
+                        composable(SettingsRoutes.GENERAL) {
+                            GeneralSettingsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onBiometricLockChange = viewModel::setBiometricLockMode,
+                                onHapticChange = viewModel::setHapticFeedbackEnabled,
+                                onHomeCardsSave = viewModel::setHomeCardsConfig,
+                                onNavTabsSave = viewModel::setNavTabsConfig,
+                                onNetWorthWidgetSave = viewModel::setNetWorthWidgetConfig,
+                                onCashFlowWidgetSave = viewModel::setCashFlowWidgetConfig,
+                                onBudgetWidgetSave = viewModel::setBudgetWidgetTarget,
+                                onWidgetThemeChange = viewModel::setWidgetTheme,
+                                onMessage = viewModel::showMessage
+                            )
+                        }
+                        composable(SettingsRoutes.THEME) {
+                            ThemeStyleSettingsScreen(
+                                onBack = { navController.popBackStack() },
+                                onAccentColorSelect = viewModel::setAccentColor,
+                                onMaterialYouChange = viewModel::setMaterialYouEnabled,
+                                onThemeModeSelect = viewModel::setThemeMode,
+                                onIconStyleSelect = viewModel::setIconStyle,
+                                onCategoryIconPackSelect = viewModel::setCategoryIconPack,
+                                onTransactionLayoutSave = viewModel::setTransactionLayout,
+                                onNetTotalStyleSelect = viewModel::setNetTotalStyle,
+                                onProgressBarStyleSelect = viewModel::setProgressBarStyle,
+                                onAnimationLevelSelect = viewModel::setAnimationLevel
+                            )
+                        }
+                        composable(SettingsRoutes.TRANSACTIONS) {
+                            TransactionsSettingsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onTransactionLayoutSave = viewModel::setTransactionLayout,
+                                onAttachmentsChange = viewModel::setShowAttachmentsButton,
+                                onAutoAddTitlesChange = viewModel::setAutoAddTitles,
+                                onInitialPromptSelect = viewModel::setInitialInputPrompt,
+                                onAutoPayChange = viewModel::setAutoPayScheduled,
+                                onPaidDateModeSelect = viewModel::setScheduledPaidDateMode,
+                                onConfirmAmountModeSelect = viewModel::setConfirmAmountMode,
+                                onBillRemindersSave = viewModel::setBillRemindersConfig,
+                                onOpenPinnedTransactions = { navController.navigate(SettingsRoutes.PINNED_TRANSACTIONS) },
+                                onOpenScheduledTransactions = { navController.navigate(SettingsRoutes.SCHEDULED_TRANSACTIONS) },
+                                onMessage = viewModel::showMessage
+                            )
+                        }
+                        composable(SettingsRoutes.PINNED_TRANSACTIONS) {
+                            PinnedTransactionsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onQuickLog = viewModel::quickLogPinnedTransaction,
+                                onSave = viewModel::savePinnedTransaction,
+                                onDelete = viewModel::deletePinnedTransaction,
+                                onReorder = viewModel::reorderPinnedTransactions
+                            )
+                        }
+                        composable(SettingsRoutes.SCHEDULED_TRANSACTIONS) {
+                            ScheduledTransactionsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onSave = viewModel::saveScheduledTransaction,
+                                onMarkPaid = viewModel::markScheduledPaid,
+                                onDelete = viewModel::deleteScheduledTransaction
+                            )
+                        }
+                        composable(SettingsRoutes.LOCALIZATION) {
+                            LocalizationSettingsScreen(
+                                onBack = { navController.popBackStack() },
+                                onLanguageSelect = viewModel::setAppLanguage,
+                                onOpenExchangeRates = { navController.navigate(SettingsRoutes.EXCHANGE_RATES) },
+                                onPrimaryCurrencySelect = viewModel::setPrimaryCurrency,
+                                onDateTimePickerStyleSelect = viewModel::setDateTimePickerStyle,
+                                onClockFormatSelect = viewModel::setClockFormat,
+                                onDateFormatSelect = viewModel::setDateFormatStyle,
+                                onFirstWeekdaySelect = viewModel::setFirstWeekday,
+                                onKeypadFormatSave = viewModel::setKeypadFormat,
+                                onNumberFormatSelect = viewModel::setNumberFormatStyle
+                            )
+                        }
+                        composable(SettingsRoutes.EXCHANGE_RATES) {
+                            ExchangeRatesScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onUpdateRate = viewModel::setExchangeRate,
+                                onRefreshOnline = viewModel::refreshExchangeRatesOnline
+                            )
+                        }
+                        composable(SettingsRoutes.IMPORT_EXPORT) {
+                            ImportExportSettingsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onExportCsv = { start, end ->
+                                    pendingCsvRange = start to end
+                                    onBeforeExternalActivity()
+                                    exportCsvLauncher.launch("ariexpense_transactions.csv")
+                                },
+                                onDownloadCsvTemplate = {
+                                    onBeforeExternalActivity()
+                                    exportCsvTemplateLauncher.launch("AriExpense_CSV_Template.csv")
+                                },
+                                onImportCsvFile = {
+                                    onBeforeExternalActivity()
+                                    importDocumentLauncher.launch(arrayOf("*/*"))
+                                },
+                                onImportGoogleSheetUrl = viewModel::importFromGoogleSheetUrl,
+                                onExportCashewSql = {
+                                    onBeforeExternalActivity()
+                                    exportCashewSqlLauncher.launch("AriExpense_Cashew_Backup.sql")
+                                },
+                                onImportCashewFile = {
+                                    onBeforeExternalActivity()
+                                    importDocumentLauncher.launch(arrayOf("*/*"))
+                                },
+                                onOpenGoogleDrive = { navController.navigate(SettingsRoutes.GOOGLE_DRIVE) },
+                                onExportExternalJson = {
+                                    onBeforeExternalActivity()
+                                    exportExternalJsonLauncher.launch("ariexpense_full_export.json")
+                                },
+                                onMessage = viewModel::showMessage
+                            )
+                        }
+                        composable(SettingsRoutes.GOOGLE_DRIVE) {
+                            GoogleDriveSyncScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onSignInClick = {
+                                    onBeforeExternalActivity()
+                                    viewModel.signInWithGoogle(context)
+                                },
+                                onSignOutClick = viewModel::signOut,
+                                onSyncNowClick = viewModel::syncNow,
+                                onRestoreClick = viewModel::restoreFromCloud,
+                                onAutoSyncChange = viewModel::updateAutoSync,
+                                onDisplayNameSave = viewModel::updateDisplayName
+                            )
+                        }
+                        composable(SettingsRoutes.SUMMARY) {
+                            SpendingSummaryScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onAddTransaction = {
+                                    editingTx = null
+                                    defaultTxTimestamp = null
+                                    showAddTxSheet = true
+                                },
+                                onEditTransaction = { tx ->
+                                    editingTx = tx
+                                    defaultTxTimestamp = null
+                                    showAddTxSheet = true
+                                },
+                                onSavePeriodConfig = viewModel::setSummaryPeriodConfig,
+                                onSaveClassificationOptions = viewModel::setSummaryClassificationOptions,
+                                onSaveHistoryChartMode = viewModel::setSummaryHistoryChartMode,
+                                onViewAllTransactions = { startMs, endMs, label ->
+                                    if (startMs != null && endMs != null && label != null) {
+                                        viewModel.setTransactionsDateRangeFilter(startMs, endMs, label)
+                                    } else {
+                                        viewModel.showAllTransactions()
+                                    }
+                                    navController.navigate(AriDestination.TRANSACTIONS.route) {
+                                        popUpTo(AriDestination.HOME.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            )
+                        }
+                        composable(BudgetRoutes.BUDGET_DETAIL) {
+                            BudgetDetailScreen(
+                                state = state,
+                                monthKey = state.currentMonthKey,
+                                onBack = { navController.popBackStack() },
+                                onEditBudget = { showOverallBudgetSheet = true },
+                                onEditCategoryLimit = { editingCategoryBudget = it },
+                                onOpenSpendingLimits = { navController.navigate(BudgetRoutes.SPENDING_LIMITS) },
+                                onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) },
+                                onApplySort = viewModel::setSortPreference,
+                                onEditTransaction = { tx -> navController.navigate(BudgetRoutes.editTransaction(tx.id)) },
+                                onAddTransaction = { navController.navigate(BudgetRoutes.ADD_TRANSACTION) }
+                            )
+                        }
+                        composable(BudgetRoutes.BUDGET_DETAIL_WITH_MONTH) { backStackEntry ->
+                            val monthKey = backStackEntry.arguments?.getString("monthKey") ?: state.currentMonthKey
+                            BudgetDetailScreen(
+                                state = state,
+                                monthKey = monthKey,
+                                onBack = { navController.popBackStack() },
+                                onEditBudget = { showOverallBudgetSheet = true },
+                                onEditCategoryLimit = { editingCategoryBudget = it },
+                                onOpenSpendingLimits = { navController.navigate(BudgetRoutes.SPENDING_LIMITS) },
+                                onOpenBudgetHistory = { navController.navigate(BudgetRoutes.BUDGET_HISTORY) },
+                                onApplySort = viewModel::setSortPreference,
+                                onEditTransaction = { tx -> navController.navigate(BudgetRoutes.editTransaction(tx.id)) },
+                                onAddTransaction = { navController.navigate(BudgetRoutes.ADD_TRANSACTION) }
+                            )
+                        }
+                        composable(BudgetRoutes.SPENDING_LIMITS) {
+                            SpendingLimitsScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onSetLimitTotalType = viewModel::setLimitTotalType,
+                                onSetLimitMode = viewModel::setSpendingLimitMode,
+                                onEditCategoryLimit = { editingCategoryBudget = it }
+                            )
+                        }
+                        composable(BudgetRoutes.BUDGET_HISTORY) {
+                            BudgetHistoryScreen(
+                                state = state,
+                                onBack = { navController.popBackStack() },
+                                onEditBudget = { showOverallBudgetSheet = true },
+                                onOpenPeriodDetail = { mk -> navController.navigate(BudgetRoutes.budgetDetailForMonth(mk)) }
+                            )
+                        }
+                        composable(BudgetRoutes.ADD_TRANSACTION) {
+                            TransactionEditorScreen(
+                                existing = null,
+                                accounts = state.accounts,
+                                categories = state.categories,
+                                defaultAccountId = state.activeAccount?.id,
+                                transactions = state.transactions,
+                                onBack = { navController.popBackStack() },
+                                onSave = { id, title, amount, type, catId, accId, toAccId, ts, notes ->
+                                    viewModel.saveTransaction(id, title, amount, type, catId, accId, toAccId, ts, notes)
+                                },
+                                onDelete = null
+                            )
+                        }
+                        composable(BudgetRoutes.EDIT_TRANSACTION) { backStackEntry ->
+                            val txId = backStackEntry.arguments?.getString("txId")
+                            val existing = state.transactions.firstOrNull { it.id == txId }
+                            TransactionEditorScreen(
+                                existing = existing,
+                                accounts = state.accounts,
+                                categories = state.categories,
+                                defaultAccountId = state.activeAccount?.id,
+                                transactions = state.transactions,
+                                onBack = { navController.popBackStack() },
+                                onSave = { id, title, amount, type, catId, accId, toAccId, ts, notes ->
+                                    viewModel.saveTransaction(id, title, amount, type, catId, accId, toAccId, ts, notes)
+                                },
+                                onDelete = existing?.let { tx ->
+                                    { viewModel.deleteTransaction(tx.id) }
+                                }
+                            )
+                        }
+                    }
                 }
+            }
+
+            // Layer 2: Snackbar elevated above floating glass bar
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = if (isSubRoute) 16.dp else 96.dp, start = 16.dp, end = 16.dp)
+            )
+
+            // Layer 3: Expressive FAB elevated above floating glass bar on Home & Transactions
+            if (!isSubRoute &&
+                (currentRoute == AriDestination.HOME.route || currentRoute == AriDestination.TRANSACTIONS.route)
+            ) {
+                AriExpressiveFab(
+                    onClick = {
+                        editingTx = null
+                        defaultTxTimestamp = null
+                        showAddTxSheet = true
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 18.dp, bottom = 96.dp)
+                )
+            }
+
+            // Layer 4: Floating Material You Frosted Glass Bottom Navigation Bar
+            if (!isSubRoute) {
+                AriBottomNavBar(
+                    currentRoute = currentRoute,
+                    hazeState = hazeState,
+                    onNavigate = { dest ->
+                        if (dest == AriDestination.TRANSACTIONS) resetTransactionsPeriod()
+                        navController.navigate(dest.route) {
+                            popUpTo(AriDestination.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
 
-        // Layer 2: Snackbar elevated above floating glass bar
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = if (isSubRoute) 16.dp else 96.dp, start = 16.dp, end = 16.dp)
-        )
-
-        // Layer 3: Expressive FAB elevated above floating glass bar on Home & Transactions
-        if (!isSubRoute &&
-            (currentRoute == AriDestination.HOME.route || currentRoute == AriDestination.TRANSACTIONS.route)
-        ) {
-            AriExpressiveFab(
-                onClick = {
+        // Bottom Sheets
+        if (showAddTxSheet) {
+            AddEditTransactionSheet(
+                existing = editingTx,
+                accounts = state.accounts,
+                categories = state.categories,
+                defaultAccountId = state.selectedAccountId,
+                defaultTimestampMillis = defaultTxTimestamp,
+                transactions = state.transactions,
+                onDismiss = {
+                    showAddTxSheet = false
                     editingTx = null
                     defaultTxTimestamp = null
-                    showAddTxSheet = true
                 },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 18.dp, bottom = 96.dp)
+                onBeforeExternalActivity = onBeforeExternalActivity,
+                onPinAsTemplate = { title, amount, type, catId, accId, toAccId, notes ->
+                    viewModel.savePinnedTransaction(null, title, amount, type, catId, accId, toAccId, notes)
+                },
+                onSave = viewModel::saveTransaction,
+                onDelete = viewModel::deleteTransaction
             )
         }
 
-        // Layer 4: Floating Material You Frosted Glass Bottom Navigation Bar
-        if (!isSubRoute) {
-            AriBottomNavBar(
-                currentRoute = currentRoute,
-                hazeState = hazeState,
-                onNavigate = { dest ->
-                    navController.navigate(dest.route) {
-                        popUpTo(AriDestination.HOME.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter)
+        if (showAddAccountSheet) {
+            AddAccountSheet(
+                onDismiss = { showAddAccountSheet = false },
+                onCreate = viewModel::addAccount
             )
         }
-    }
 
-    // Bottom Sheets
-    if (showAddTxSheet) {
-        AddEditTransactionSheet(
-            existing = editingTx,
-            accounts = state.accounts,
-            categories = state.categories,
-            defaultAccountId = state.selectedAccountId,
-            defaultTimestampMillis = defaultTxTimestamp,
-            onDismiss = {
-                showAddTxSheet = false
-                editingTx = null
-                defaultTxTimestamp = null
-            },
-            onBeforeExternalActivity = onBeforeExternalActivity,
-            onPinAsTemplate = { title, amount, type, catId, accId, toAccId, notes ->
-                viewModel.savePinnedTransaction(null, title, amount, type, catId, accId, toAccId, notes)
-            },
-            onSave = viewModel::saveTransaction,
-            onDelete = viewModel::deleteTransaction
-        )
-    }
+        if (showAddWealthSheet) {
+            AddWealthItemSheet(
+                onDismiss = { showAddWealthSheet = false },
+                onCreate = viewModel::addWealthItem
+            )
+        }
 
-    if (showAddAccountSheet) {
-        AddAccountSheet(
-            onDismiss = { showAddAccountSheet = false },
-            onCreate = viewModel::addAccount
-        )
-    }
+        editingWealthItem?.let { item ->
+            UpdateWealthValuationSheet(
+                item = item,
+                monthLabel = DateUtils.formatMonthLabel(state.selectedWealthMonthKey),
+                onDismiss = { editingWealthItem = null },
+                onSave = { newVal -> viewModel.updateWealthValuation(item.itemId, newVal) }
+            )
+        }
 
-    if (showAddWealthSheet) {
-        AddWealthItemSheet(
-            onDismiss = { showAddWealthSheet = false },
-            onCreate = viewModel::addWealthItem
-        )
-    }
+        if (showOverallBudgetSheet) {
+            EditBudgetSheet(
+                title = "Overall Monthly",
+                currentLimit = state.overallBudgetLimit,
+                onDismiss = { showOverallBudgetSheet = false },
+                onSave = viewModel::updateOverallBudget
+            )
+        }
 
-    editingWealthItem?.let { item ->
-        UpdateWealthValuationSheet(
-            item = item,
-            monthLabel = DateUtils.formatMonthLabel(state.selectedWealthMonthKey),
-            onDismiss = { editingWealthItem = null },
-            onSave = { newVal -> viewModel.updateWealthValuation(item.itemId, newVal) }
-        )
-    }
+        if (showAddBudgetSheet) {
+            AddBudgetSheet(
+                categories = state.categories,
+                onDismiss = { showAddBudgetSheet = false },
+                onSaveOverall = viewModel::updateOverallBudget,
+                onSaveCategory = viewModel::updateCategoryBudget
+            )
+        }
 
-    if (showOverallBudgetSheet) {
-        EditBudgetSheet(
-            title = "Overall Monthly",
-            currentLimit = state.overallBudgetLimit,
-            onDismiss = { showOverallBudgetSheet = false },
-            onSave = viewModel::updateOverallBudget
-        )
-    }
-
-    if (showAddBudgetSheet) {
-        AddBudgetSheet(
-            categories = state.categories,
-            onDismiss = { showAddBudgetSheet = false },
-            onSaveOverall = viewModel::updateOverallBudget,
-            onSaveCategory = viewModel::updateCategoryBudget
-        )
-    }
-
-    editingCategoryBudget?.let { cat ->
-        EditBudgetSheet(
-            title = cat.categoryName,
-            currentLimit = cat.budgetLimit,
-            onDismiss = { editingCategoryBudget = null },
-            onSave = { newLimit -> viewModel.updateCategoryBudget(cat.categoryId, newLimit) }
-        )
+        editingCategoryBudget?.let { cat ->
+            EditBudgetSheet(
+                title = cat.categoryName,
+                currentLimit = cat.budgetLimit,
+                onDismiss = { editingCategoryBudget = null },
+                onSave = { newLimit -> viewModel.updateCategoryBudget(cat.categoryId, newLimit) }
+            )
+        }
     }
 }

@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -39,7 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,6 +63,8 @@ import com.ariexpense.app.ui.components.CashFlowAreaChart
 import com.ariexpense.app.ui.components.CategoryDonutWithBadges
 import com.ariexpense.app.ui.components.CategoryIconBadge
 import com.ariexpense.app.ui.components.FlatTransactionRow
+import com.ariexpense.app.ui.components.GlassDropdownMenu
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.SortTransactionsBottomSheet
 import com.ariexpense.app.ui.components.TransactionDateHeader
 import com.ariexpense.app.ui.state.MainUiState
@@ -173,7 +173,7 @@ fun BudgetDetailScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddTransaction,
@@ -199,7 +199,7 @@ fun BudgetDetailScreen(
                                 colors = listOf(
                                     headerAccent.copy(alpha = 0.30f),
                                     headerAccent.copy(alpha = 0.14f),
-                                    MaterialTheme.colorScheme.background
+                                    Color.Transparent
                                 )
                             )
                         )
@@ -223,11 +223,9 @@ fun BudgetDetailScreen(
                                     Icon(Icons.Rounded.MoreVert, contentDescription = "More")
                                 }
                                 // Exact 3 menu items per spec Section 4.3
-                                DropdownMenu(
+                                GlassDropdownMenu(
                                     expanded = overflowExpanded,
-                                    onDismissRequest = { overflowExpanded = false },
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    shape = RoundedCornerShape(16.dp)
+                                    onDismissRequest = { overflowExpanded = false }
                                 ) {
                                     DropdownMenuItem(
                                         text = { Text("Spending Limits") },
@@ -278,7 +276,7 @@ fun BudgetDetailScreen(
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(20.dp)) {
                         val widthPx = constraints.maxWidth.toFloat()
                         val ox = (widthPx * todayProgress.coerceIn(0.06f, 0.94f) - 52f).coerceIn(0f, (widthPx - 104f).coerceAtLeast(0f))
-                        Surface(
+                        GlassSurface(
                             modifier = Modifier.offset { IntOffset(ox.roundToInt(), 0) },
                             shape = RoundedCornerShape(ExpressiveRadii.Pill),
                             color = MaterialTheme.colorScheme.onSurface
@@ -459,7 +457,7 @@ fun BudgetDetailScreen(
 
             // 4. Cumulative Spending Area Line Chart Card
             item {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(ExpressiveRadii.Card),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier

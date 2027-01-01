@@ -1,6 +1,5 @@
 package com.ariexpense.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +26,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,6 +40,7 @@ import com.ariexpense.app.data.model.WealthItemWithDelta
 import com.ariexpense.app.ui.components.AnimatedCurrencyText
 import com.ariexpense.app.ui.components.AssetsLiabilitiesRatioBar
 import com.ariexpense.app.ui.components.CategoryIconBadge
+import com.ariexpense.app.ui.components.GlassSurface
 import com.ariexpense.app.ui.components.NetTotalDisplay
 import com.ariexpense.app.ui.components.ScallopedHeroCard
 import com.ariexpense.app.ui.components.TrendPillBadge
@@ -79,7 +78,6 @@ fun WealthScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -152,7 +150,7 @@ fun WealthScreen(
                                 positiveColor = SageBright,
                                 negativeColor = CoralPrimary
                             )
-                            Surface(
+                            GlassSurface(
                                 shape = RoundedCornerShape(ExpressiveRadii.Pill),
                                 color = AmberPrimary.copy(alpha = 0.16f)
                             ) {
@@ -171,7 +169,7 @@ fun WealthScreen(
 
             // 2. Assets vs Liabilities Ratio Bar
             item {
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(ExpressiveRadii.Card),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
@@ -206,7 +204,7 @@ fun WealthScreen(
             val assetPairs = state.wealthAssets.chunked(2)
             if (assetPairs.isEmpty()) {
                 item(key = "assets_empty") {
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
@@ -260,7 +258,7 @@ fun WealthScreen(
 
             if (state.wealthLiabilities.isEmpty()) {
                 item(key = "liabilities_empty") {
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
@@ -278,7 +276,7 @@ fun WealthScreen(
                 }
             } else state.wealthLiabilities.forEach { item ->
                 item(key = item.itemId) {
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(ExpressiveRadii.GridTile),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
@@ -337,7 +335,7 @@ fun WealthScreen(
         }
 
         // 5. Floating Month Selector Pill
-        Surface(
+        GlassSurface(
             shape = RoundedCornerShape(ExpressiveRadii.Pill),
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             tonalElevation = 8.dp,
@@ -410,7 +408,7 @@ private fun WealthGridCard(
     val tint = if (isLiability) CoralPrimary else Color(item.colorHex)
     val positiveDelta = item.delta >= 0.0
 
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(ExpressiveRadii.GridTile),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier

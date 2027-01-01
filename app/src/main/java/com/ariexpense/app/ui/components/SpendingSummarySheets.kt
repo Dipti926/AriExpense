@@ -36,9 +36,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -124,7 +122,7 @@ fun SelectPeriodBottomSheet(
         )
     }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -182,7 +180,7 @@ fun SelectPeriodBottomSheet(
             }
 
             // Rounded Cycle container
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -209,7 +207,7 @@ fun SelectPeriodBottomSheet(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.Pill),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
@@ -272,7 +270,7 @@ fun SelectPeriodBottomSheet(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Surface(
+                        GlassSurface(
                             shape = RoundedCornerShape(ExpressiveRadii.Pill),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
@@ -406,7 +404,7 @@ fun SummaryFilterBottomSheet(
         )
     }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -476,7 +474,7 @@ fun SummaryFilterBottomSheet(
                 }
 
                 // Classification switches
-                Surface(
+                GlassSurface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth()
@@ -682,7 +680,7 @@ private fun DateFilterChipButton(
     modifier: Modifier = Modifier
 ) {
     val haptics = LocalAriHaptics.current
-    Surface(
+    GlassSurface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
@@ -738,7 +736,7 @@ fun HistoryChartOptionsSheet(
     val haptics = LocalAriHaptics.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -757,7 +755,7 @@ fun HistoryChartOptionsSheet(
                 fontWeight = FontWeight.ExtraBold
             )
 
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -819,7 +817,7 @@ fun HistoryChartOptionsSheet(
                 }
             }
 
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth()
@@ -874,7 +872,7 @@ fun CategoryDrillDownSheet(
     val dirArrow = if (isIncoming) "▲" else "▼"
     val dirWord = if (isIncoming) "incoming" else "outgoing"
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -937,7 +935,7 @@ fun CategoryDrillDownSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(breakdown.transactions, key = { it.id }) { tx ->
-                    Surface(
+                    GlassSurface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
